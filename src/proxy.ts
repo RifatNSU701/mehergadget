@@ -37,10 +37,15 @@ export async function proxy(request: NextRequest) {
   const isAdminRoute = pathname.startsWith("/admin");
   const isAdminLoginRoute = pathname === "/admin/login";
   const isAccountAuthRoute =
-    pathname === "/account/login" || pathname === "/account/register";
+    pathname === "/account/login" ||
+    pathname === "/account/register" ||
+    pathname === "/account/forgot-password";
+  const isResetPasswordRoute = pathname === "/account/reset-password";
   const isProtectedAccountRoute =
     pathname === "/account" ||
-    (pathname.startsWith("/account/") && !isAccountAuthRoute);
+    (pathname.startsWith("/account/") &&
+      !isAccountAuthRoute &&
+      !isResetPasswordRoute);
 
   const url = getSupabaseUrl();
   const anonKey = getSupabaseAnonKey();

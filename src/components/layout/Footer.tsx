@@ -59,7 +59,7 @@ export function Footer({ storeSettings }: FooterProps) {
                 </Link>
               </li>
               <li>
-                <Link href="/#flash-deals" className="transition-colors hover:text-[#C2592B]">
+                <Link href="/offers" className="transition-colors hover:text-[#C2592B]">
                   {t.footer.quickLinks.offers}
                 </Link>
               </li>
@@ -69,7 +69,7 @@ export function Footer({ storeSettings }: FooterProps) {
                 </Link>
               </li>
               <li>
-                <Link href="/" className="transition-colors hover:text-[#C2592B]">
+                <Link href="/about" className="transition-colors hover:text-[#C2592B]">
                   {t.footer.quickLinks.aboutUs}
                 </Link>
               </li>
@@ -83,22 +83,22 @@ export function Footer({ storeSettings }: FooterProps) {
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm text-[#6B655E]">
               <li>
-                <Link href="/#storefront-policy" className="transition-colors hover:text-[#C2592B]">
+                <Link href="/order-policy" className="transition-colors hover:text-[#C2592B]">
                   {t.footer.policies.orderPolicy}
                 </Link>
               </li>
               <li>
-                <Link href="/#storefront-policy" className="transition-colors hover:text-[#C2592B]">
+                <Link href="/return-warranty" className="transition-colors hover:text-[#C2592B]">
                   {t.footer.policies.returnWarranty}
                 </Link>
               </li>
               <li>
-                <Link href="/#storefront-policy" className="transition-colors hover:text-[#C2592B]">
+                <Link href="/delivery-info" className="transition-colors hover:text-[#C2592B]">
                   {t.footer.policies.codDelivery}
                 </Link>
               </li>
               <li>
-                <Link href="/#storefront-policy" className="transition-colors hover:text-[#C2592B]">
+                <Link href="/privacy-policy" className="transition-colors hover:text-[#C2592B]">
                   {t.footer.policies.privacyPolicy}
                 </Link>
               </li>

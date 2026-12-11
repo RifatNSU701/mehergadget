@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,18 +8,22 @@ import {
   Loader2,
   Lock,
   Mail,
+  MailCheck,
   Phone,
+  RefreshCw,
   User,
   UserPlus,
 } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { validateRealEmail } from "@/lib/emailValidation";
+import { toBengaliDigits } from "@/lib/i18n";
 import { isValidBdPhone, normalizeBdPhone } from "@/lib/phone";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export function CustomerRegisterForm() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { refreshProfile } = useCustomerAuth();
 
   const [fullName, setFullName] = useState("");
@@ -27,15 +31,28 @@ export function CustomerRegisterForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(
+    null
+  );
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isLoading) return;
 
     setErrorMsg(null);
-    setSuccessNotice(null);
+    setResendMessage(null);
 
     if (fullName.trim().length < 2) {
       setErrorMsg(t.account.errors.nameRequired);
@@ -45,10 +62,13 @@ export function CustomerRegisterForm() {
       setErrorMsg(t.account.errors.phoneInvalid);
       return;
     }
-    if (!email.includes("@")) {
-      setErrorMsg(t.account.errors.emailInvalid);
+
+    const emailCheck = validateRealEmail(email, lang);
+    if (!emailCheck.valid) {
+      setErrorMsg(emailCheck.error);
       return;
     }
+
     if (password.length < 6) {
       setErrorMsg(t.account.errors.passwordMin);
       return;
@@ -57,11 +77,15 @@ export function CustomerRegisterForm() {
     setIsLoading(true);
     try {
       const normalizedPhone = normalizeBdPhone(phone);
+      const normalizedEmail = emailCheck.normalized;
       const supabase = createBrowserSupabaseClient();
+      const emailRedirectTo = `${window.location.origin}/auth/callback?next=/account`;
+
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: normalizedEmail,
         password,
         options: {
+          emailRedirectTo,
           data: {
             full_name: fullName.trim(),
             phone: normalizedPhone,
@@ -74,13 +98,26 @@ export function CustomerRegisterForm() {
         return;
       }
 
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        setErrorMsg(
+          lang === "bn"
+            ? "এই ইমেইলে আগেই একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে সাইন ইন করুন।"
+            : "An account with this email already exists. Please sign in."
+        );
+        return;
+      }
+
       if (data.user) {
         const syncRes = await fetch("/api/account/sync-profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             userId: data.user.id,
-            email: email.trim(),
+            email: normalizedEmail,
             fullName: fullName.trim(),
             phone: normalizedPhone,
           }),
@@ -100,7 +137,8 @@ export function CustomerRegisterForm() {
         router.replace("/account");
         router.refresh();
       } else {
-        setSuccessNotice(t.account.emailCheckNotice);
+        setVerificationEmail(normalizedEmail);
+        setResendCooldown(60);
       }
     } catch (err) {
       setErrorMsg(
@@ -108,6 +146,37 @@ export function CustomerRegisterForm() {
       );
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!verificationEmail || resending || resendCooldown > 0) return;
+    setResending(true);
+    setErrorMsg(null);
+    setResendMessage(null);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: verificationEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        },
+      });
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setResendMessage(t.account.verificationResentNotice);
+        setResendCooldown(60);
+      }
+    } catch {
+      setErrorMsg(
+        lang === "bn"
+          ? "ভেরিফিকেশন ইমেইল পাঠানো যায়নি।"
+          : "Could not resend verification email."
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -136,20 +205,63 @@ export function CustomerRegisterForm() {
             </div>
           )}
 
-          {successNotice && (
-            <div className="flex items-start gap-2 rounded-md border border-[#C2592B]/25 bg-[#F7EBE4] px-3 py-2.5 text-xs font-medium text-[#9E441E]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div>
-                <p>{successNotice}</p>
+          {verificationEmail ? (
+            <div className="space-y-4 rounded-lg border border-[#C2592B]/25 bg-[#FAF9F7] p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#C2592B]/25 bg-[#F7EBE4] text-[#9E441E]">
+                  <MailCheck className="h-4.5 w-4.5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-[#1C1917]">
+                    {t.account.verifyEmailTitle}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6B655E]">
+                    {t.account.verifyEmailDesc}
+                  </p>
+                  <p className="mt-1.5 text-xs font-semibold text-[#1C1917]">
+                    {verificationEmail}
+                  </p>
+                </div>
+              </div>
+
+              {resendMessage && (
+                <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{resendMessage}</span>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={resending || resendCooldown > 0}
+                  onClick={() => void handleResendVerification()}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md border border-[#1C1917] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#1C1917] hover:text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {resending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {resending
+                      ? t.account.resendingVerificationBtn
+                      : resendCooldown > 0
+                        ? `${t.account.resendCooldownLabel} ${lang === "bn" ? toBengaliDigits(resendCooldown) : resendCooldown}s`
+                        : t.account.resendVerificationBtn}
+                  </span>
+                </button>
+
                 <Link
                   href="/account/login"
-                  className="mt-1 inline-block font-bold underline"
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-[#C2592B] px-4 text-xs font-semibold text-white hover:bg-[#9E441E]"
                 >
-                  {t.account.signInBtn} →
+                  {t.account.signInBtn}
                 </Link>
               </div>
             </div>
-          )}
+          ) : (
+            <>
 
           <div>
             <label
@@ -267,6 +379,8 @@ export function CustomerRegisterForm() {
                 : t.account.createAccountBtn}
             </span>
           </button>
+            </>
+          )}
 
           <div className="space-y-2 border-t border-[#E5E0D8] pt-4 text-center text-xs">
             <p className="text-[#6B655E]">

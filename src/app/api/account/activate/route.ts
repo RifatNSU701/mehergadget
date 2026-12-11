@@ -1,11 +1,33 @@
 import { NextResponse } from "next/server";
+import { validateRealEmail } from "@/lib/emailValidation";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { createPublicSupabaseClient } from "@/lib/supabase/public";
+
+function resolveOrigin(request: Request): string {
+  const headerOrigin = request.headers.get("origin");
+  if (headerOrigin && /^https?:\/\//i.test(headerOrigin)) {
+    return headerOrigin.replace(/\/+$/, "");
+  }
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+  if (forwardedHost) {
+    return `${forwardedProto}://${forwardedHost}`;
+  }
+  try {
+    return new URL(request.url).origin;
+  } catch {
+    return (
+      process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    ).replace(/\/+$/, "");
+  }
+}
 
 export async function POST(request: Request) {
   const admin = createAdminSupabaseClient();
-  if (!admin) {
+  const publicClient = createPublicSupabaseClient();
+  if (!admin || !publicClient) {
     return NextResponse.json(
-      { error: "Supabase admin client is not configured." },
+      { error: "Supabase client is not configured." },
       { status: 503 }
     );
   }
@@ -29,23 +51,18 @@ export async function POST(request: Request) {
 
   const lang = body.lang === "bn" ? "bn" : "en";
   const orderNumber = (body.orderNumber ?? "").trim().toUpperCase();
-  const email = (body.email ?? "").trim().toLowerCase();
   const password = body.password ?? "";
 
   if (!orderNumber) {
     return NextResponse.json({ error: "Order number is required." }, { status: 400 });
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json(
-      {
-        error:
-          lang === "bn"
-            ? "অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা লিখুন।"
-            : "Please enter a valid email address.",
-      },
-      { status: 400 }
-    );
+
+  const emailCheck = validateRealEmail(body.email ?? "", lang);
+  if (!emailCheck.valid) {
+    return NextResponse.json({ error: emailCheck.error }, { status: 400 });
   }
+  const email = emailCheck.normalized;
+
   if (password.length < 6) {
     return NextResponse.json(
       {
@@ -120,45 +137,55 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Create Supabase Auth user cleanly with their chosen password
-  const { data: createdAuth, error: authErr } =
-    await admin.auth.admin.createUser({
+  // 2. Sign up via stateless public client so Supabase sends a real email verification link
+  const origin = resolveOrigin(request);
+  const { data: signUpData, error: signUpErr } =
+    await publicClient.auth.signUp({
       email,
       password,
-      email_confirm: true,
-      user_metadata: {
-        full_name: orderRow.customer_name,
-        phone: orderRow.customer_phone,
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=/account`,
+        data: {
+          full_name: orderRow.customer_name,
+          phone: orderRow.customer_phone,
+        },
       },
     });
 
-  if (authErr || !createdAuth.user) {
-    const msg = (authErr?.message ?? "").toLowerCase();
-    const isDuplicateEmail =
-      authErr?.code === "email_exists" ||
-      msg.includes("already") ||
-      msg.includes("exists") ||
-      msg.includes("registered");
+  const duplicateFromIdentities =
+    Boolean(signUpData.user) &&
+    Array.isArray(signUpData.user?.identities) &&
+    signUpData.user.identities.length === 0;
 
-    if (isDuplicateEmail) {
-      return NextResponse.json(
-        {
-          ok: false,
-          emailExists: true,
-          error:
-            lang === "bn"
-              ? "এই ইমেইলে আগেই একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে সাইন ইন করুন।"
-              : "An account with this email already exists. Please sign in.",
-        },
-        { status: 409 }
-      );
-    }
+  const msg = (signUpErr?.message ?? "").toLowerCase();
+  const isDuplicateEmail =
+    duplicateFromIdentities ||
+    signUpErr?.code === "email_exists" ||
+    signUpErr?.code === "user_already_exists" ||
+    msg.includes("already") ||
+    msg.includes("exists") ||
+    msg.includes("registered");
 
-    console.error("[POST /api/account/activate] createUser failed", authErr);
+  if (isDuplicateEmail) {
+    return NextResponse.json(
+      {
+        ok: false,
+        emailExists: true,
+        error:
+          lang === "bn"
+            ? "এই ইমেইলে আগেই একটি অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে সাইন ইন করুন।"
+            : "An account with this email already exists. Please sign in.",
+      },
+      { status: 409 }
+    );
+  }
+
+  if (signUpErr || !signUpData.user) {
+    console.error("[POST /api/account/activate] signUp failed", signUpErr);
     return NextResponse.json(
       {
         error:
-          authErr?.message ||
+          signUpErr?.message ||
           (lang === "bn"
             ? "অ্যাকাউন্ট সক্রিয় করা যায়নি।"
             : "Could not activate account."),
@@ -167,7 +194,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const newUserId = createdAuth.user.id;
+  const newUserId = signUpData.user.id;
 
   // 3. Link customer record
   if (existingCust) {
@@ -202,7 +229,7 @@ export async function POST(request: Request) {
     .is("user_id", null);
 
   return NextResponse.json(
-    { ok: true, userId: newUserId, email },
+    { ok: true, requiresVerification: true, email },
     { status: 201 }
   );
 }

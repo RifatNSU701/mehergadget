@@ -26,10 +26,36 @@ const hindSiliguri = Hind_Siliguri({
   display: "swap",
 });
 
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
-  title: "MeherGadget | Authentic Smartphones, Gadgets & Accessories in Bangladesh",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default:
+      "MeherGadget | Authentic Smartphones, Gadgets & Accessories in Bangladesh",
+    template: "%s | MeherGadget",
+  },
   description:
     "MeherGadget — Bangladesh's minimalist destination for authentic smartphones, tablets, smartwatches, audio gear, and verified pre-owned devices.",
+  openGraph: {
+    type: "website",
+    siteName: "MeherGadget",
+    locale: "en_US",
+    url: SITE_URL,
+    title:
+      "MeherGadget | Authentic Smartphones, Gadgets & Accessories in Bangladesh",
+    description:
+      "100% authentic smartphones, tablets, smartwatches, original audio gear, and verified pre-owned devices with nationwide Cash on Delivery in Bangladesh.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title:
+      "MeherGadget | Authentic Smartphones, Gadgets & Accessories in Bangladesh",
+    description:
+      "100% authentic smartphones, tablets, smartwatches, and accessories in Bangladesh.",
+  },
 };
 
 async function LiveNavbar() {

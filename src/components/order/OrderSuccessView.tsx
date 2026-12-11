@@ -11,8 +11,10 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  MailCheck,
   MessageCircle,
   PackageSearch,
+  RefreshCw,
   ShieldCheck,
   ShoppingBag,
   UserCheck,
@@ -20,6 +22,7 @@ import {
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { validateRealEmail } from "@/lib/emailValidation";
 import { formatBDT, toBengaliDigits } from "@/lib/i18n";
 import { getOrderByNumber } from "@/lib/orderService";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -34,8 +37,9 @@ interface OrderSuccessViewProps {
 export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
   const searchParams = useSearchParams();
   const accountParam = searchParams.get("account");
+  const emailParam = searchParams.get("email") ?? "";
   const { lang, t } = useLanguage();
-  const { user, isLoading: authLoading, refreshProfile } = useCustomerAuth();
+  const { user, isLoading: authLoading } = useCustomerAuth();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [copiedId, setCopiedId] = useState(false);
 
@@ -45,8 +49,21 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
   const [activating, setActivating] = useState(false);
   const [activateError, setActivateError] = useState<string | null>(null);
   const [activationOutcome, setActivationOutcome] = useState<
-    "idle" | "created" | "exists"
+    "idle" | "pending_verification" | "exists"
   >("idle");
+  const [pendingEmail, setPendingEmail] = useState(emailParam);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,9 +92,9 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
     event.preventDefault();
     if (!order || activating) return;
 
-    const trimmedEmail = activateEmail.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setActivateError(t.checkout.errors.accountEmailInvalid);
+    const emailCheck = validateRealEmail(activateEmail, lang);
+    if (!emailCheck.valid) {
+      setActivateError(emailCheck.error);
       return;
     }
     if (activatePassword.length < 6) {
@@ -93,27 +110,22 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderNumber: order.order_number,
-          email: trimmedEmail,
+          email: emailCheck.normalized,
           password: activatePassword,
           lang,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        requiresVerification?: boolean;
         emailExists?: boolean;
         error?: string;
       };
 
       if (res.status === 201) {
-        const supabase = createBrowserSupabaseClient();
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: trimmedEmail,
-          password: activatePassword,
-        });
-        if (!signInError) {
-          await refreshProfile();
-        }
-        setActivationOutcome("created");
+        setPendingEmail(emailCheck.normalized);
+        setActivationOutcome("pending_verification");
+        setResendCooldown(60);
         return;
       }
 
@@ -136,6 +148,43 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
       );
     } finally {
       setActivating(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (resending || resendCooldown > 0) return;
+    const emailCheck = validateRealEmail(pendingEmail, lang);
+    if (!emailCheck.valid) {
+      setResendError(emailCheck.error);
+      return;
+    }
+
+    setResending(true);
+    setResendNotice(null);
+    setResendError(null);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: emailCheck.normalized,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        },
+      });
+      if (error) {
+        setResendError(error.message);
+      } else {
+        setResendNotice(t.account.verificationResentNotice);
+        setResendCooldown(60);
+      }
+    } catch {
+      setResendError(
+        lang === "bn"
+          ? "ভেরিফিকেশন ইমেইল পাঠানো যায়নি।"
+          : "Could not resend verification email."
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -193,8 +242,10 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
   const statusText = t.trackOrder.steps[order.status];
   const paymentStatusText =
     t.trackOrder.paymentBadges[order.payment_verification_status];
-  const isAccountCreated =
-    accountParam === "created" || activationOutcome === "created";
+  const isAccountCreated = accountParam === "created";
+  const isPendingVerification =
+    accountParam === "pending_verification" ||
+    activationOutcome === "pending_verification";
   const isAccountExists =
     accountParam === "exists" || activationOutcome === "exists";
 
@@ -469,6 +520,76 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
           >
             {t.orderSuccess.myAccountBtn}
           </Link>
+        </div>
+      ) : isPendingVerification && !user ? (
+        <div className="rounded-lg border border-[#C2592B]/30 bg-[#FAF9F7] p-5 space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#C2592B]/25 bg-[#F7EBE4] text-[#9E441E]">
+              <MailCheck className="h-4.5 w-4.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm sm:text-base font-bold text-[#1C1917]">
+                {t.orderSuccess.verifyEmailBannerTitle}
+              </h2>
+              <p className="mt-1 text-xs text-[#6B655E]">
+                {t.orderSuccess.verifyEmailBannerDesc}
+                {pendingEmail && (
+                  <span className="mt-1 block font-semibold text-[#1C1917]">
+                    {pendingEmail}
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {resendNotice && (
+            <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              {resendNotice}
+            </div>
+          )}
+          {resendError && (
+            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              {resendError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!emailParam && !pendingEmail && (
+              <input
+                type="email"
+                value={pendingEmail}
+                onChange={(e) => setPendingEmail(e.target.value)}
+                placeholder={t.checkout.createAccountEmailPlaceholder}
+                className="h-10 rounded-md border border-[#E5E0D8] bg-white px-3 text-xs text-[#1C1917] focus:border-[#C2592B] focus:outline-none"
+              />
+            )}
+            <button
+              type="button"
+              disabled={resending || resendCooldown > 0}
+              onClick={() => void handleResendVerification()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#1C1917] bg-white px-4 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#1C1917] hover:text-white disabled:opacity-60 cursor-pointer"
+            >
+              {resending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {resending
+                  ? t.account.resendingVerificationBtn
+                  : resendCooldown > 0
+                    ? `${t.account.resendCooldownLabel} ${lang === "bn" ? toBengaliDigits(resendCooldown) : resendCooldown}s`
+                    : t.account.resendVerificationBtn}
+              </span>
+            </button>
+
+            <Link
+              href="/account/login"
+              className="inline-flex h-10 items-center rounded-md bg-[#C2592B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#9E441E]"
+            >
+              {t.orderSuccess.signInLink}
+            </Link>
+          </div>
         </div>
       ) : isAccountExists && !user ? (
         <div className="flex flex-col gap-3 rounded-lg border border-[#E5E0D8] bg-[#FAF9F7] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">

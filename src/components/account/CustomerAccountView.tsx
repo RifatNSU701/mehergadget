@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   Loader2,
@@ -38,6 +38,8 @@ export function CustomerAccountView({
   initialOrders,
 }: CustomerAccountViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resetSuccess = searchParams.get("reset") === "success";
   const { lang, t } = useLanguage();
   const hydrated = useHydrated();
   const { refreshProfile, signOut } = useCustomerAuth();
@@ -188,6 +190,13 @@ export function CustomerAccountView({
           <span>{t.account.signOutBtn}</span>
         </button>
       </div>
+
+      {resetSuccess && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t.account.resetSuccessBanner}</span>
+        </div>
+      )}
 
       {/* Tabs + Content Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

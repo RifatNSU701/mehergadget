@@ -24,13 +24,13 @@ import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useHydrated } from "@/hooks/useHydrated";
+import { validateRealEmail } from "@/lib/emailValidation";
 import { toBengaliDigits } from "@/lib/i18n";
 import {
   createOrder,
   isValidBdPhone,
   normalizeDigits,
 } from "@/lib/orderService";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useCartStore } from "@/store/cartStore";
 import type { StoreSettings, WalletProvider } from "@/types/store";
@@ -55,8 +55,7 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
   const settings = storeSettings ?? DEFAULT_STORE_SETTINGS;
   const router = useRouter();
   const { lang, t } = useLanguage();
-  const { user, profile, isLoading: authLoading, refreshProfile } =
-    useCustomerAuth();
+  const { user, profile, isLoading: authLoading } = useCustomerAuth();
   const hydrated = useHydrated();
   const items = useCartStore((state) => state.items);
 
@@ -202,9 +201,9 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
     }
 
     if (createAccount && !user && isSupabaseConfigured()) {
-      const trimmedEmail = accountEmail.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-        nextErrors.accountEmail = t.checkout.errors.accountEmailInvalid;
+      const emailCheck = validateRealEmail(accountEmail, lang);
+      if (!emailCheck.valid) {
+        nextErrors.accountEmail = emailCheck.error;
       }
       if (accountPassword.length < 6) {
         nextErrors.accountPassword = t.checkout.errors.accountPasswordMin;
@@ -246,7 +245,10 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
       let accountSuffix = "";
       if (createAccount && !user && isSupabaseConfigured()) {
         try {
-          const trimmedEmail = accountEmail.trim();
+          const emailCheck = validateRealEmail(accountEmail, lang);
+          const trimmedEmail = emailCheck.valid
+            ? emailCheck.normalized
+            : accountEmail.trim().toLowerCase();
           const res = await fetch("/api/account/activate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -259,16 +261,7 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
           });
 
           if (res.status === 201) {
-            const supabase = createBrowserSupabaseClient();
-            const { error: signInError } =
-              await supabase.auth.signInWithPassword({
-                email: trimmedEmail,
-                password: accountPassword,
-              });
-            if (!signInError) {
-              await refreshProfile();
-            }
-            accountSuffix = "?account=created";
+            accountSuffix = `?account=pending_verification&email=${encodeURIComponent(trimmedEmail)}`;
           } else if (res.status === 409) {
             accountSuffix = "?account=exists";
           }

@@ -153,7 +153,7 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
             </a>
             <span className="h-3 w-px bg-[#292524]" aria-hidden="true" />
             <Link
-              href="/#storefront-policy"
+              href="/about#showroom"
               className="inline-flex items-center gap-1.5 text-stone-300 transition-colors hover:text-white"
             >
               <MapPin className="h-3 w-3 text-[#D97745]" aria-hidden="true" />
@@ -170,7 +170,7 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
               <span>{t.utility.trackOrder}</span>
             </Link>
             <Link
-              href="/#flash-deals"
+              href="/offers"
               className="inline-flex items-center gap-1.5 font-medium text-[#D97745] transition-colors hover:text-amber-300"
             >
               <Tag className="h-3 w-3" aria-hidden="true" />
@@ -450,7 +450,7 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
                 <span>{t.utility.trackOrder}</span>
               </Link>
               <Link
-                href="/#flash-deals"
+                href="/offers"
                 onClick={closeMobileMenu}
                 className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#1C1917] hover:bg-[#FAF9F7]"
               >

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { sendNewOrderAlert } from "@/lib/notifications";
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -458,6 +459,10 @@ export async function POST(request: Request) {
     items: mappedItems,
     created_at: insertedOrder.created_at,
   };
+
+  after(async () => {
+    await sendNewOrderAlert(mappedOrder);
+  });
 
   return NextResponse.json({ order: mappedOrder }, { status: 201 });
 }

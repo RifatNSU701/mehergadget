@@ -31,6 +31,30 @@ const ADMIN_NAV_ITEMS = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+
+  useEffect(() => {
+    if (pathname === "/admin/login") return;
+    let cancelled = false;
+
+    const loadPendingCount = () => {
+      void fetch("/api/admin/orders?summary=pending", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { pendingCount?: number } | null) => {
+          if (!cancelled && typeof data?.pendingCount === "number") {
+            setPendingOrdersCount(data.pendingCount);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadPendingCount();
+    const interval = window.setInterval(loadPendingCount, 45000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -61,19 +85,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             key={item.href}
             href={item.href}
             onClick={onNavigate}
-            className={`flex items-center gap-2.5 rounded-md px-3 py-2.5 text-xs font-semibold transition-colors ${
+            className={`flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-xs font-semibold transition-colors ${
               active
                 ? "bg-[#C2592B] text-white"
                 : "text-stone-300 hover:bg-[#292524] hover:text-white"
             }`}
           >
-            <Icon
-              className={`h-4 w-4 shrink-0 ${
-                active ? "text-white" : "text-[#D97745]"
-              }`}
-              aria-hidden="true"
-            />
-            <span className="truncate">{item.label}</span>
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Icon
+                className={`h-4 w-4 shrink-0 ${
+                  active ? "text-white" : "text-[#D97745]"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="truncate">{item.label}</span>
+            </span>
+            {item.href === "/admin/orders" && pendingOrdersCount > 0 && (
+              <span
+                className={`inline-flex min-w-5 shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 text-[10.5px] font-bold leading-none tabular-nums ${
+                  active
+                    ? "bg-white text-[#C2592B]"
+                    : "bg-[#C2592B] text-white"
+                }`}
+              >
+                {pendingOrdersCount}
+              </span>
+            )}
           </Link>
         );
       })}

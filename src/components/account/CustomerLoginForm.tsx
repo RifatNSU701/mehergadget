@@ -1,33 +1,52 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Lock, Mail, User } from "lucide-react";
+import { CheckCircle2, Loader2, Lock, Mail, RefreshCw, User } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { validateRealEmail } from "@/lib/emailValidation";
+import { toBengaliDigits } from "@/lib/i18n";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export function CustomerLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/account";
+  const linkExpiredError = searchParams.get("error") === "link_expired";
 
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { refreshProfile } = useCustomerAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isLoading) return;
 
     setErrorMsg(null);
-    if (!email.includes("@")) {
-      setErrorMsg(t.account.errors.emailInvalid);
+    setUnconfirmedEmail(null);
+    setResendSuccess(null);
+
+    const emailCheck = validateRealEmail(email, lang);
+    if (!emailCheck.valid) {
+      setErrorMsg(emailCheck.error);
       return;
     }
     if (password.length < 6) {
@@ -39,12 +58,21 @@ export function CustomerLoginForm() {
     try {
       const supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: emailCheck.normalized,
         password,
       });
 
       if (error) {
-        setErrorMsg(error.message);
+        const lowerMsg = error.message.toLowerCase();
+        if (
+          error.code === "email_not_confirmed" ||
+          lowerMsg.includes("email not confirmed")
+        ) {
+          setUnconfirmedEmail(emailCheck.normalized);
+          setErrorMsg(t.account.emailNotConfirmedNotice);
+        } else {
+          setErrorMsg(error.message);
+        }
         return;
       }
 
@@ -57,6 +85,36 @@ export function CustomerLoginForm() {
       );
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unconfirmedEmail || resending || resendCooldown > 0) return;
+    setResending(true);
+    setResendSuccess(null);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: unconfirmedEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        },
+      });
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setResendSuccess(t.account.verificationResentNotice);
+        setResendCooldown(60);
+      }
+    } catch {
+      setErrorMsg(
+        lang === "bn"
+          ? "ভেরিফিকেশন ইমেইল পাঠানো যায়নি।"
+          : "Could not resend verification email."
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -76,12 +134,49 @@ export function CustomerLoginForm() {
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
+          {linkExpiredError && !errorMsg && (
+            <div
+              role="alert"
+              className="rounded-md border border-[#C2592B]/25 bg-[#F7EBE4] px-3 py-2.5 text-xs font-medium text-[#9E441E]"
+            >
+              {t.account.linkExpiredBanner}
+            </div>
+          )}
+
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 space-y-2"
             >
-              {errorMsg}
+              <p>{errorMsg}</p>
+              {unconfirmedEmail && (
+                <button
+                  type="button"
+                  disabled={resending || resendCooldown > 0}
+                  onClick={() => void handleResendVerification()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 text-xs font-semibold text-[#1C1917] hover:border-[#C2592B] disabled:opacity-60 cursor-pointer"
+                >
+                  {resending ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3 text-[#C2592B]" aria-hidden="true" />
+                  )}
+                  <span>
+                    {resending
+                      ? t.account.resendingVerificationBtn
+                      : resendCooldown > 0
+                        ? `${t.account.resendCooldownLabel} ${lang === "bn" ? toBengaliDigits(resendCooldown) : resendCooldown}s`
+                        : t.account.resendVerificationBtn}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {resendSuccess && (
+            <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{resendSuccess}</span>
             </div>
           )}
 
@@ -111,12 +206,20 @@ export function CustomerLoginForm() {
           </div>
 
           <div>
-            <label
-              htmlFor="cust-login-password"
-              className="block text-xs font-semibold text-[#1C1917]"
-            >
-              {t.account.passwordLabel}
-            </label>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="cust-login-password"
+                className="block text-xs font-semibold text-[#1C1917]"
+              >
+                {t.account.passwordLabel}
+              </label>
+              <Link
+                href="/account/forgot-password"
+                className="text-xs font-semibold text-[#C2592B] hover:underline"
+              >
+                {t.account.forgotPasswordLink}
+              </Link>
+            </div>
             <div className="relative mt-1.5">
               <Lock
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B655E]"
