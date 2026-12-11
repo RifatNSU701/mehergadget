@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-airpods2" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-airpods2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-airpods2)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-airpods2)"/>
+  <rect x="108" y="132" width="184" height="148" rx="34" fill="#FFFFFF" stroke="#D6D3CD" stroke-width="2.5"/>
+     <line x1="108" y1="184" x2="292" y2="184" stroke="#E7E5E4" stroke-width="2"/>
+     <circle cx="200" cy="210" r="3.5" fill="#16A34A"/>
+     <ellipse cx="164" cy="148" rx="22" ry="18" fill="#FFFFFF" stroke="#D6D3CD" stroke-width="2"/>
+     <rect x="155" y="156" width="14" height="44" rx="7" fill="#FFFFFF" stroke="#D6D3CD" stroke-width="2"/>
+     <ellipse cx="145" cy="148" rx="8" ry="10" fill="#E7E5E4"/>
+     <ellipse cx="236" cy="148" rx="22" ry="18" fill="#FFFFFF" stroke="#D6D3CD" stroke-width="2"/>
+     <rect x="231" y="156" width="14" height="44" rx="7" fill="#FFFFFF" stroke="#D6D3CD" stroke-width="2"/>
+     <ellipse cx="255" cy="148" rx="8" ry="10" fill="#E7E5E4"/>
+</svg>

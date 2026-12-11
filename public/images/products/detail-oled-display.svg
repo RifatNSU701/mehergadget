@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-detdisp" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-detdisp" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-detdisp)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-detdisp)"/>
+  <rect x="122" y="54" width="156" height="292" rx="24" fill="#1C1917" stroke="#78716C" stroke-width="3"/>
+     <rect x="130" y="62" width="140" height="276" rx="18" fill="#292524"/>
+     <path d="M130 220 C175 180 225 250 270 190 L270 326 C270 334 264 338 256 338 L144 338 C136 338 130 334 130 326 Z" fill="#C2592B" opacity="0.35"/>
+     <text x="200" y="138" text-anchor="middle" fill="#FFFFFF" font-size="34" font-family="sans-serif" font-weight="700">120Hz</text>
+     <text x="200" y="162" text-anchor="middle" fill="#D6D3CD" font-size="12" font-family="sans-serif" font-weight="600">LTPO AMOLED DISPLAY</text>
+     <rect x="176" y="72" width="48" height="8" rx="4" fill="#141210"/>
+</svg>

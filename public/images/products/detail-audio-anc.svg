@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-detaudio" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-detaudio" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-detaudio)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-detaudio)"/>
+  <circle cx="200" cy="192" r="94" fill="none" stroke="#E5E0D8" stroke-width="2"/>
+     <circle cx="200" cy="192" r="68" fill="none" stroke="#C2592B" stroke-width="2" stroke-dasharray="8 6"/>
+     <rect x="148" y="138" width="104" height="108" rx="22" fill="#1C1917"/>
+     <text x="200" y="190" text-anchor="middle" fill="#FFFFFF" font-size="18" font-family="sans-serif" font-weight="700">ANC</text>
+     <text x="200" y="210" text-anchor="middle" fill="#D6D3CD" font-size="10" font-family="sans-serif" font-weight="600">HI-RES AUDIO</text>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-detwatch" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-detwatch" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-detwatch)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-detwatch)"/>
+  <circle cx="200" cy="200" r="96" fill="#292524" stroke="#78716C" stroke-width="4"/>
+     <circle cx="200" cy="200" r="74" fill="#141210"/>
+     <circle cx="200" cy="200" r="46" fill="none" stroke="#C2592B" stroke-width="3" stroke-dasharray="10 6"/>
+     <circle cx="200" cy="176" r="8" fill="#16A34A" opacity="0.8"/>
+     <circle cx="180" cy="214" r="8" fill="#C2592B" opacity="0.9"/>
+     <circle cx="220" cy="214" r="8" fill="#16A34A" opacity="0.8"/>
+</svg>

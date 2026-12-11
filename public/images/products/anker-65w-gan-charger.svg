@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-anker65" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-anker65" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-anker65)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-anker65)"/>
+  <rect x="136" y="114" width="128" height="176" rx="18" fill="#292524" stroke="#57534E" stroke-width="2.5"/>
+     <rect x="148" y="126" width="104" height="152" rx="12" fill="#1C1917"/>
+     <rect x="174" y="148" width="52" height="14" rx="7" fill="#44403C" stroke="#C2592B" stroke-width="1.5"/>
+     <rect x="174" y="176" width="52" height="14" rx="7" fill="#44403C" stroke="#C2592B" stroke-width="1.5"/>
+     <rect x="170" y="206" width="60" height="16" rx="4" fill="#44403C"/>
+     <rect x="176" y="210" width="48" height="4" rx="1" fill="#C2592B"/>
+     <text x="200" y="256" text-anchor="middle" fill="#A8A29E" font-size="13" font-family="sans-serif" font-weight="700">65W GaN</text>
+     <rect x="172" y="84" width="10" height="30" rx="2" fill="#A8A29E"/>
+     <rect x="218" y="84" width="10" height="30" rx="2" fill="#A8A29E"/>
+</svg>

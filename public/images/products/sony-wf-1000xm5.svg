@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-xm5" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-xm5" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-xm5)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-xm5)"/>
+  <rect x="116" y="156" width="168" height="126" rx="38" fill="#292524" stroke="#57534E" stroke-width="2"/>
+     <line x1="116" y1="202" x2="284" y2="202" stroke="#44403C" stroke-width="2"/>
+     <rect x="188" y="220" width="24" height="3" rx="1.5" fill="#C2592B"/>
+     <ellipse cx="152" cy="128" rx="24" ry="20" fill="#1C1917" stroke="#57534E" stroke-width="2"/>
+     <circle cx="152" cy="126" r="9" fill="#44403C"/>
+     <circle cx="162" cy="120" r="3" fill="#D6D3CD"/>
+     <ellipse cx="248" cy="128" rx="24" ry="20" fill="#1C1917" stroke="#57534E" stroke-width="2"/>
+     <circle cx="248" cy="126" r="9" fill="#44403C"/>
+     <circle cx="238" cy="120" r="3" fill="#D6D3CD"/>
+</svg>

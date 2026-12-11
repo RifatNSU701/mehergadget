@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-cmf2" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-cmf2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-cmf2)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-cmf2)"/>
+  <rect x="168" y="58" width="64" height="68" rx="10" fill="#292524"/>
+     <rect x="168" y="274" width="64" height="68" rx="10" fill="#292524"/>
+     <circle cx="200" cy="200" r="72" fill="#44403C" stroke="#A8A29E" stroke-width="3"/>
+     <circle cx="200" cy="200" r="60" fill="#141210"/>
+     <circle cx="200" cy="200" r="46" fill="none" stroke="#44403C" stroke-width="1.5" stroke-dasharray="4 4"/>
+     <text x="200" y="196" text-anchor="middle" fill="#FFFFFF" font-size="22" font-family="monospace" font-weight="700">10:42</text>
+     <text x="200" y="218" text-anchor="middle" fill="#C2592B" font-size="11" font-family="sans-serif" font-weight="700">8,420 STEPS</text>
+     <circle cx="274" cy="200" r="8" fill="#C2592B"/>
+</svg>

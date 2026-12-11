@@ -1,0 +1,358 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  MessageCircle,
+  PackageSearch,
+  ShoppingBag,
+} from "lucide-react";
+import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
+import { useLanguage } from "@/context/LanguageContext";
+import { formatBDT, toBengaliDigits } from "@/lib/i18n";
+import { getOrderByNumber } from "@/lib/orderService";
+import type { Order } from "@/types/store";
+import { BdtPrice } from "@/components/ui/BdtPrice";
+
+interface OrderSuccessViewProps {
+  orderNumber: string;
+}
+
+export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
+  const { lang, t } = useLanguage();
+  const [order, setOrder] = useState<Order | null | undefined>(undefined);
+  const [copiedId, setCopiedId] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getOrderByNumber(orderNumber).then((found) => {
+      if (!cancelled) {
+        setOrder(found);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [orderNumber]);
+
+  const handleCopyId = async () => {
+    if (!order) return;
+    try {
+      await navigator.clipboard.writeText(order.order_number);
+      setCopiedId(true);
+      window.setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Ignore clipboard unavailability
+    }
+  };
+
+  const whatsappHref = useMemo(() => {
+    if (!order) return "#";
+    const lines = [
+      `*${t.orderSuccess.whatsappHeader}*`,
+      `${t.orderSuccess.orderIdLabel}: ${order.order_number}`,
+      `${t.orderSuccess.customerName}: ${order.customer_name}`,
+      `${t.orderSuccess.phone}: ${order.customer_phone}`,
+      `${t.orderSuccess.address}: ${order.shipping_address}`,
+      "",
+      ...order.items.map(
+        (item) =>
+          `• ${lang === "bn" && item.product_name_bn ? item.product_name_bn : item.product_name} (${item.variant_label}) × ${item.quantity} = ${formatBDT(item.line_total, lang)}`
+      ),
+      "",
+      `${t.orderSuccess.grandTotal}: ${formatBDT(order.grand_total, lang)}`,
+      order.advance_paid > 0
+        ? `${t.orderSuccess.advancePaid}: ${formatBDT(order.advance_paid, lang)} | ${t.orderSuccess.dueOnDelivery}: ${formatBDT(order.due_on_delivery, lang)}`
+        : `${t.orderSuccess.dueOnDelivery}: ${formatBDT(order.due_on_delivery, lang)}`,
+    ];
+    return `https://wa.me/${DEFAULT_STORE_SETTINGS.whatsapp_number}?text=${encodeURIComponent(lines.join("\n"))}`;
+  }, [order, lang, t]);
+
+  if (order === undefined) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-[#6B655E]">
+        Loading receipt...
+      </div>
+    );
+  }
+
+  if (order === null) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+        <div className="rounded-lg border border-[#E5E0D8] bg-white p-8 text-center">
+          <h1 className="text-lg font-bold text-[#1C1917]">
+            {t.orderSuccess.notFoundTitle}
+          </h1>
+          <p className="mt-1.5 text-xs sm:text-sm text-[#6B655E]">
+            {t.orderSuccess.notFoundDesc}
+          </p>
+          <Link
+            href="/track-order"
+            className="mt-5 inline-flex h-10 items-center rounded-md bg-[#C2592B] px-5 text-xs font-semibold text-white hover:bg-[#9E441E]"
+          >
+            {t.orderSuccess.goTrackBtn}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const statusText = t.trackOrder.steps[order.status];
+  const paymentStatusText =
+    t.trackOrder.paymentBadges[order.payment_verification_status];
+
+  return (
+    <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
+      <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
+        {/* Matte Espresso Receipt Header */}
+        <div className="bg-[#1C1917] px-5 py-6 sm:px-8 sm:py-7 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#C2592B]/40 bg-[#C2592B]/20 px-2.5 py-1 text-xs font-semibold text-[#F4B89A]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.orderSuccess.badge}
+            </span>
+
+            <span className="rounded-md border border-[#3E3834] bg-[#292524] px-2.5 py-1 text-xs font-semibold text-stone-200">
+              {t.orderSuccess.statusLabel}: {statusText}
+            </span>
+          </div>
+
+          <h1 className="mt-3 text-xl sm:text-2xl font-bold tracking-tight">
+            {t.orderSuccess.title}
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-stone-300">
+            {t.orderSuccess.subtitle}
+          </p>
+
+          {/* Order ID Box */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#3E3834] bg-[#292524] px-4 py-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-stone-400">
+                {t.orderSuccess.orderIdLabel}
+              </p>
+              <p className="mt-0.5 text-lg font-bold tracking-wide text-white tabular-nums">
+                {order.order_number}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyId}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#3E3834] bg-[#1C1917] px-3 text-xs font-semibold text-white hover:border-[#C2592B] cursor-pointer"
+            >
+              {copiedId ? (
+                <Check className="h-3.5 w-3.5 text-[#16A34A]" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-[#D97745]" aria-hidden="true" />
+              )}
+              <span>
+                {copiedId ? t.orderSuccess.copied : t.orderSuccess.copyOrderId}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Receipt Body */}
+        <div className="p-5 sm:p-8 space-y-6">
+          {/* Customer + Payment Split */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-[#E5E0D8] bg-[#FAF9F7] p-4 space-y-2 text-xs">
+              <h2 className="font-bold uppercase tracking-wider text-[#1C1917]">
+                {t.orderSuccess.customerDetailsTitle}
+              </h2>
+              <p className="text-[#6B655E]">
+                <span className="font-semibold text-[#1C1917]">
+                  {t.orderSuccess.customerName}:
+                </span>{" "}
+                {order.customer_name}
+              </p>
+              <p className="text-[#6B655E] tabular-nums">
+                <span className="font-semibold text-[#1C1917]">
+                  {t.orderSuccess.phone}:
+                </span>{" "}
+                {order.customer_phone}
+              </p>
+              <p className="text-[#6B655E]">
+                <span className="font-semibold text-[#1C1917]">
+                  {t.orderSuccess.deliveryZone}:
+                </span>{" "}
+                {order.delivery_zone === "dhaka"
+                  ? t.orderSuccess.dhakaZone
+                  : t.orderSuccess.nationwideZone}
+              </p>
+              <p className="text-[#6B655E]">
+                <span className="font-semibold text-[#1C1917]">
+                  {t.orderSuccess.address}:
+                </span>{" "}
+                {order.shipping_address}
+              </p>
+              {order.delivery_note && (
+                <p className="text-[#6B655E]">
+                  <span className="font-semibold text-[#1C1917]">
+                    {t.orderSuccess.note}:
+                  </span>{" "}
+                  {order.delivery_note}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-[#E5E0D8] bg-[#FAF9F7] p-4 space-y-2 text-xs">
+              <h2 className="font-bold uppercase tracking-wider text-[#1C1917]">
+                {t.orderSuccess.paymentSummaryTitle}
+              </h2>
+              <p className="text-[#6B655E]">
+                <span className="font-semibold text-[#1C1917]">
+                  {t.orderSuccess.paymentMethod}:
+                </span>{" "}
+                {order.payment_method === "cod"
+                  ? t.checkout.codTitle
+                  : order.wallet_provider === "nagad"
+                    ? t.checkout.nagad
+                    : t.checkout.bkash}
+              </p>
+              <p className="text-[#6B655E]">
+                <span className="font-semibold text-[#1C1917]">
+                  {t.orderSuccess.paymentStatusLabel}:
+                </span>{" "}
+                <span className="inline-flex rounded border border-[#C2592B]/25 bg-[#F7EBE4] px-2 py-0.5 text-[11px] font-semibold text-[#9E441E]">
+                  {paymentStatusText}
+                </span>
+              </p>
+              {order.sender_phone && (
+                <p className="text-[#6B655E] tabular-nums">
+                  <span className="font-semibold text-[#1C1917]">
+                    {t.orderSuccess.walletNumber}:
+                  </span>{" "}
+                  {order.sender_phone}
+                </p>
+              )}
+              {order.trx_id && (
+                <p className="text-[#6B655E] font-mono">
+                  <span className="font-sans font-semibold text-[#1C1917]">
+                    {t.orderSuccess.trxId}:
+                  </span>{" "}
+                  {order.trx_id}
+                </p>
+              )}
+              <div className="border-t border-[#E5E0D8] pt-2 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-[#6B655E]">
+                    {t.orderSuccess.subtotal}
+                  </span>
+                  <BdtPrice
+                    amount={order.subtotal}
+                    className="font-semibold text-[#1C1917]"
+                  />
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6B655E]">
+                    {t.orderSuccess.deliveryFee}
+                  </span>
+                  <BdtPrice
+                    amount={order.delivery_fee}
+                    className="font-semibold text-[#1C1917]"
+                  />
+                </div>
+                <div className="flex justify-between text-sm font-bold text-[#1C1917]">
+                  <span>{t.orderSuccess.grandTotal}</span>
+                  <BdtPrice amount={order.grand_total} />
+                </div>
+                {order.advance_paid > 0 && (
+                  <div className="flex justify-between text-[#9E441E] font-semibold">
+                    <span>{t.orderSuccess.advancePaid}</span>
+                    <BdtPrice amount={order.advance_paid} />
+                  </div>
+                )}
+                <div className="flex justify-between font-bold text-[#1C1917]">
+                  <span>{t.orderSuccess.dueOnDelivery}</span>
+                  <BdtPrice amount={order.due_on_delivery} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Items List */}
+          <div>
+            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#1C1917]">
+              {t.orderSuccess.itemsTitle}
+            </h2>
+            <ul className="divide-y divide-[#E5E0D8] rounded-lg border border-[#E5E0D8]">
+              {order.items.map((item) => {
+                const name =
+                  lang === "bn" && item.product_name_bn
+                    ? item.product_name_bn
+                    : item.product_name;
+                const qtyStr =
+                  lang === "bn"
+                    ? toBengaliDigits(item.quantity)
+                    : String(item.quantity);
+
+                return (
+                  <li key={item.id} className="flex items-center gap-3 p-3.5">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md border border-[#E5E0D8] bg-[#FAF9F7] p-1">
+                      <Image
+                        src={
+                          item.product_image ??
+                          "/images/products/detail-retail-box.svg"
+                        }
+                        alt={name}
+                        width={56}
+                        height={56}
+                        unoptimized
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs sm:text-sm font-bold text-[#1C1917]">
+                        {name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#6B655E]">
+                        {item.variant_label} • {t.checkout.qtyShort}: {qtyStr}
+                      </p>
+                    </div>
+                    <BdtPrice
+                      amount={item.line_total}
+                      className="text-sm font-bold text-[#1C1917] shrink-0"
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center pt-1">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#C2592B] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#9E441E]"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>{t.orderSuccess.sendWhatsappBtn}</span>
+            </a>
+
+            <Link
+              href={`/track-order?order=${encodeURIComponent(order.order_number)}&phone=${encodeURIComponent(order.customer_phone)}`}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#1C1917] bg-white px-5 text-xs sm:text-sm font-semibold text-[#1C1917] transition-colors hover:bg-[#1C1917] hover:text-white"
+            >
+              <PackageSearch className="h-4 w-4" aria-hidden="true" />
+              <span>{t.orderSuccess.trackOrderBtn}</span>
+            </Link>
+
+            <Link
+              href="/shop"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#E5E0D8] bg-[#FAF9F7] px-5 text-xs sm:text-sm font-semibold text-[#1C1917] hover:border-[#C2592B]"
+            >
+              <ShoppingBag className="h-4 w-4 text-[#C2592B]" aria-hidden="true" />
+              <span>{t.orderSuccess.continueShoppingBtn}</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

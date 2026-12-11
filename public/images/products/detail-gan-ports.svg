@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="studio-detgan" cx="50%" cy="44%" r="58%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#FAF9F7" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#EFECE6" stop-opacity="0.75"/>
+    </radialGradient>
+    <radialGradient id="shadow-detgan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1C1917" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#1C1917" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#1C1917" stop-opacity="0"/>
+    </radialGradient>
+    
+  </defs>
+  <rect width="400" height="400" fill="url(#studio-detgan)"/>
+  <ellipse cx="200" cy="346" rx="108" ry="15" fill="url(#shadow-detgan)"/>
+  <rect x="108" y="110" width="184" height="184" rx="24" fill="#1C1917" stroke="#57534E" stroke-width="3"/>
+     <rect x="150" y="148" width="100" height="24" rx="12" fill="#292524" stroke="#C2592B" stroke-width="2"/>
+     <rect x="150" y="188" width="100" height="24" rx="12" fill="#292524" stroke="#C2592B" stroke-width="2"/>
+     <rect x="144" y="230" width="112" height="24" rx="5" fill="#292524" stroke="#78716C" stroke-width="2"/>
+</svg>
