@@ -152,6 +152,7 @@ create index if not exists idx_product_specs_product on public.product_specs (pr
 -- ============================================================================
 create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),
+  auth_user_id uuid unique references auth.users(id) on delete set null,
   full_name text not null,
   phone text not null unique,
   email text not null default '',
@@ -168,6 +169,7 @@ create table if not exists public.customers (
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   order_number text not null unique,
+  user_id uuid references auth.users(id) on delete set null,
   customer_id uuid references public.customers(id) on delete set null,
   customer_name text not null,
   customer_phone text not null,
@@ -192,10 +194,24 @@ create table if not exists public.orders (
 );
 
 -- Idempotent upgrades for existing deployments
+alter table public.customers add column if not exists auth_user_id uuid unique references auth.users(id) on delete set null;
+alter table public.orders add column if not exists user_id uuid references auth.users(id) on delete set null;
 alter table public.orders add column if not exists stock_restored boolean not null default false;
 alter table public.orders drop constraint if exists orders_payment_status_check;
 alter table public.orders add constraint orders_payment_status_check
   check (payment_status in ('unpaid', 'pending_verification', 'verified', 'paid', 'rejected'));
+
+create index if not exists idx_orders_user_id on public.orders (user_id);
+create index if not exists idx_customers_auth_user_id on public.customers (auth_user_id);
+
+-- ============================================================================
+-- 5b. CUSTOMER CARTS (Cross-Device Sync)
+-- ============================================================================
+create table if not exists public.customer_carts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  items jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
 
 create index if not exists idx_orders_number_phone on public.orders (order_number, customer_phone);
 create index if not exists idx_orders_status on public.orders (order_status);
@@ -256,6 +272,7 @@ alter table public.product_specs enable row level security;
 alter table public.customers enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
+alter table public.customer_carts enable row level security;
 alter table public.admin_users enable row level security;
 
 -- Public catalog read policies
@@ -359,6 +376,54 @@ drop policy if exists "Admin manage admin_users" on public.admin_users;
 create policy "Admin manage admin_users" on public.admin_users
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+-- Customer self-service RLS policies
+drop policy if exists "Customer read own profile" on public.customers;
+create policy "Customer read own profile" on public.customers
+  for select to authenticated using (auth.uid() = auth_user_id);
+
+drop policy if exists "Customer update own safe profile" on public.customers;
+create policy "Customer update own safe profile" on public.customers
+  for update to authenticated
+  using (auth.uid() = auth_user_id)
+  with check (auth.uid() = auth_user_id);
+
+drop policy if exists "Customer read own orders" on public.orders;
+create policy "Customer read own orders" on public.orders
+  for select to authenticated
+  using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.customers c
+      where c.id = customer_id and c.auth_user_id = auth.uid()
+    )
+  );
+
+drop policy if exists "Customer read own order_items" on public.order_items;
+create policy "Customer read own order_items" on public.order_items
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.orders o
+      where o.id = order_id and (
+        o.user_id = auth.uid()
+        or exists (
+          select 1 from public.customers c
+          where c.id = o.customer_id and c.auth_user_id = auth.uid()
+        )
+      )
+    )
+  );
+
+drop policy if exists "Customer manage own cart" on public.customer_carts;
+create policy "Customer manage own cart" on public.customer_carts
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Admin all customer_carts" on public.customer_carts;
+create policy "Admin all customer_carts" on public.customer_carts
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
 -- ============================================================================
 -- 8. STORAGE BUCKET: product-images
 -- ============================================================================
@@ -385,3 +450,29 @@ drop policy if exists "Admin delete product-images" on storage.objects;
 create policy "Admin delete product-images" on storage.objects
   for delete to authenticated
   using (bucket_id = 'product-images' and public.is_admin());
+
+-- ============================================================================
+-- 9. SCHEMA & TABLE GRANTS (Prevents permission error 42501)
+-- ============================================================================
+grant usage on schema public to anon, authenticated, service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+
+-- Public storefront catalog read access
+grant select on
+  public.store_settings,
+  public.hero_banners,
+  public.categories,
+  public.brands,
+  public.products,
+  public.product_images,
+  public.product_variants,
+  public.product_specs
+to anon, authenticated;
+
+-- Authenticated user self-service & admin grants (restricted by RLS)
+grant select on public.admin_users, public.orders, public.order_items to authenticated;
+grant select on public.customers to authenticated;
+revoke update on public.customers from authenticated;
+grant update (full_name, phone, email, default_address, updated_at) on public.customers to authenticated;
+grant select, insert, update, delete on public.customer_carts to authenticated;

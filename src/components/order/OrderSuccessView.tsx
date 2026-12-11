@@ -3,18 +3,27 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Check,
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
+  Loader2,
   MessageCircle,
   PackageSearch,
+  ShieldCheck,
   ShoppingBag,
+  UserCheck,
 } from "lucide-react";
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
+import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatBDT, toBengaliDigits } from "@/lib/i18n";
 import { getOrderByNumber } from "@/lib/orderService";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Order } from "@/types/store";
 import { BdtPrice } from "@/components/ui/BdtPrice";
 
@@ -23,9 +32,21 @@ interface OrderSuccessViewProps {
 }
 
 export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
+  const searchParams = useSearchParams();
+  const accountParam = searchParams.get("account");
   const { lang, t } = useLanguage();
+  const { user, isLoading: authLoading, refreshProfile } = useCustomerAuth();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [copiedId, setCopiedId] = useState(false);
+
+  const [activateEmail, setActivateEmail] = useState("");
+  const [activatePassword, setActivatePassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [activating, setActivating] = useState(false);
+  const [activateError, setActivateError] = useState<string | null>(null);
+  const [activationOutcome, setActivationOutcome] = useState<
+    "idle" | "created" | "exists"
+  >("idle");
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +68,74 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
       window.setTimeout(() => setCopiedId(false), 1800);
     } catch {
       // Ignore clipboard unavailability
+    }
+  };
+
+  const handleActivateAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!order || activating) return;
+
+    const trimmedEmail = activateEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setActivateError(t.checkout.errors.accountEmailInvalid);
+      return;
+    }
+    if (activatePassword.length < 6) {
+      setActivateError(t.checkout.errors.accountPasswordMin);
+      return;
+    }
+
+    setActivateError(null);
+    setActivating(true);
+    try {
+      const res = await fetch("/api/account/activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderNumber: order.order_number,
+          email: trimmedEmail,
+          password: activatePassword,
+          lang,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        emailExists?: boolean;
+        error?: string;
+      };
+
+      if (res.status === 201) {
+        const supabase = createBrowserSupabaseClient();
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password: activatePassword,
+        });
+        if (!signInError) {
+          await refreshProfile();
+        }
+        setActivationOutcome("created");
+        return;
+      }
+
+      if (res.status === 409 || data.emailExists) {
+        setActivationOutcome("exists");
+        return;
+      }
+
+      setActivateError(
+        data.error ??
+          (lang === "bn"
+            ? "অ্যাকাউন্ট সক্রিয় করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            : "Could not activate your account. Please try again.")
+      );
+    } catch {
+      setActivateError(
+        lang === "bn"
+          ? "নেটওয়ার্ক ত্রুটি হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+          : "Network error. Please try again."
+      );
+    } finally {
+      setActivating(false);
     }
   };
 
@@ -104,17 +193,30 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
   const statusText = t.trackOrder.steps[order.status];
   const paymentStatusText =
     t.trackOrder.paymentBadges[order.payment_verification_status];
+  const isAccountCreated =
+    accountParam === "created" || activationOutcome === "created";
+  const isAccountExists =
+    accountParam === "exists" || activationOutcome === "exists";
 
   return (
-    <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-4xl px-3.5 py-6 sm:px-6 sm:py-10 space-y-5">
       <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
         {/* Matte Espresso Receipt Header */}
         <div className="bg-[#1C1917] px-5 py-6 sm:px-8 sm:py-7 text-white">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#C2592B]/40 bg-[#C2592B]/20 px-2.5 py-1 text-xs font-semibold text-[#F4B89A]">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              {t.orderSuccess.badge}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#C2592B]/40 bg-[#C2592B]/20 px-2.5 py-1 text-xs font-semibold text-[#F4B89A]">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.orderSuccess.badge}
+              </span>
+
+              {isAccountCreated && (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-950/60 px-2.5 py-1 text-xs font-semibold text-emerald-200">
+                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t.orderSuccess.accountActivatedBadge}
+                </span>
+              )}
+            </div>
 
             <span className="rounded-md border border-[#3E3834] bg-[#292524] px-2.5 py-1 text-xs font-semibold text-stone-200">
               {t.orderSuccess.statusLabel}: {statusText}
@@ -353,6 +455,151 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
           </div>
         </div>
       </div>
+
+      {/* Post-Order Account Status / 1-Step Guest Activation Card */}
+      {isAccountCreated ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-[#E5E0D8] bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[#1C1917]">
+            <UserCheck className="h-4 w-4 shrink-0 text-[#C2592B]" aria-hidden="true" />
+            <span>{t.orderSuccess.accountActivatedBadge}</span>
+          </div>
+          <Link
+            href="/account"
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-md border border-[#1C1917] bg-[#FAF9F7] px-4 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#1C1917] hover:text-white"
+          >
+            {t.orderSuccess.myAccountBtn}
+          </Link>
+        </div>
+      ) : isAccountExists && !user ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-[#E5E0D8] bg-[#FAF9F7] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="space-y-0.5">
+            <p className="text-xs sm:text-sm font-bold text-[#1C1917]">
+              {t.orderSuccess.accountExistsTitle}
+            </p>
+            <p className="text-xs text-[#6B655E]">
+              {t.orderSuccess.accountExistsDesc}
+            </p>
+          </div>
+          <Link
+            href="/account/login"
+            className="inline-flex h-10 shrink-0 items-center justify-center rounded-md bg-[#1C1917] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#C2592B]"
+          >
+            {t.orderSuccess.signInLink}
+          </Link>
+        </div>
+      ) : (
+        !user &&
+        !authLoading &&
+        isSupabaseConfigured() && (
+          <section className="rounded-lg border border-[#E5E0D8] bg-white p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#E5E0D8] bg-[#FAF9F7] text-[#C2592B]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-[#1C1917]">
+                  {t.orderSuccess.activateTitle}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#6B655E]">
+                  {t.orderSuccess.activateSubtitle}
+                </p>
+              </div>
+            </div>
+
+            {activateError && (
+              <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {activateError}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => void handleActivateAccount(e)}
+              noValidate
+              className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
+            >
+              <div className="sm:col-span-5">
+                <label
+                  htmlFor="activate-email"
+                  className="block text-xs font-semibold text-[#1C1917]"
+                >
+                  {t.checkout.createAccountEmailLabel} *
+                </label>
+                <input
+                  id="activate-email"
+                  type="email"
+                  autoComplete="email"
+                  value={activateEmail}
+                  onChange={(e) => {
+                    setActivateEmail(e.target.value);
+                    if (activateError) setActivateError(null);
+                  }}
+                  placeholder={t.checkout.createAccountEmailPlaceholder}
+                  className="mt-1.5 min-h-[44px] w-full rounded-md border border-[#E5E0D8] bg-[#FAF9F7] px-3 text-sm text-[#1C1917] placeholder:text-[#6B655E]/70 focus:border-[#C2592B] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-4">
+                <label
+                  htmlFor="activate-password"
+                  className="block text-xs font-semibold text-[#1C1917]"
+                >
+                  {t.checkout.createAccountPasswordLabel} *
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    id="activate-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={activatePassword}
+                    onChange={(e) => {
+                      setActivatePassword(e.target.value);
+                      if (activateError) setActivateError(null);
+                    }}
+                    placeholder={t.checkout.createAccountPasswordPlaceholder}
+                    className="min-h-[44px] w-full rounded-md border border-[#E5E0D8] bg-[#FAF9F7] pl-3 pr-10 text-sm text-[#1C1917] placeholder:text-[#6B655E]/70 focus:border-[#C2592B] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword
+                        ? t.checkout.hidePassword
+                        : t.checkout.showPassword
+                    }
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#6B655E] hover:text-[#1C1917] cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="sm:col-span-3">
+                <button
+                  type="submit"
+                  disabled={activating}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-[#1C1917] px-4 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#C2592B] disabled:opacity-60 cursor-pointer"
+                >
+                  {activating && (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {activating
+                      ? t.orderSuccess.activatingBtn
+                      : t.orderSuccess.activateBtn}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </section>
+        )
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
+import { CustomerAuthProvider } from "@/context/CustomerAuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { fetchCategories, fetchStoreSettings } from "@/lib/dataService";
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -55,7 +56,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-page text-primary">
         <LanguageProvider>
-          <Suspense fallback={null}>
+          <CustomerAuthProvider>
+            <Suspense fallback={null}>
             <StorefrontOnly>
               <LiveNavbar />
             </StorefrontOnly>
@@ -79,6 +81,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <CartDrawer />
             </StorefrontOnly>
           </Suspense>
+          </CustomerAuthProvider>
         </LanguageProvider>
       </body>
     </html>

@@ -82,6 +82,7 @@ export interface BrandRecord {
 
 export interface Customer {
   id: string;
+  auth_user_id?: string | null;
   full_name: string;
   phone: string;
   email: string;
@@ -133,6 +134,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   order_number: string;
+  user_id?: string | null;
   customer_id: string;
   customer_name: string;
   customer_phone: string;

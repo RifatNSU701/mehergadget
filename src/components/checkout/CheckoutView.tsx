@@ -10,14 +10,18 @@ import {
   ChevronRight,
   Copy,
   CreditCard,
+  Eye,
+  EyeOff,
   Loader2,
   MapPin,
   ShieldCheck,
   ShoppingBag,
   Truck,
+  User,
   Wallet,
 } from "lucide-react";
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
+import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useHydrated } from "@/hooks/useHydrated";
 import { toBengaliDigits } from "@/lib/i18n";
@@ -26,6 +30,8 @@ import {
   isValidBdPhone,
   normalizeDigits,
 } from "@/lib/orderService";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useCartStore } from "@/store/cartStore";
 import type { StoreSettings, WalletProvider } from "@/types/store";
 import { BdtPrice } from "@/components/ui/BdtPrice";
@@ -41,12 +47,16 @@ interface FormErrors {
   senderPhone?: string;
   trxId?: string;
   advanceAmount?: string;
+  accountEmail?: string;
+  accountPassword?: string;
 }
 
 export function CheckoutView({ storeSettings }: CheckoutViewProps) {
   const settings = storeSettings ?? DEFAULT_STORE_SETTINGS;
   const router = useRouter();
   const { lang, t } = useLanguage();
+  const { user, profile, isLoading: authLoading, refreshProfile } =
+    useCustomerAuth();
   const hydrated = useHydrated();
   const items = useCartStore((state) => state.items);
 
@@ -56,6 +66,18 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
     "dhaka"
   );
   const [address, setAddress] = useState("");
+
+  const profileSyncKey = profile
+    ? `${profile.full_name}|${profile.phone}|${profile.default_address}`
+    : "";
+  const [prevProfileSyncKey, setPrevProfileSyncKey] = useState("");
+
+  if (profileSyncKey && profileSyncKey !== prevProfileSyncKey) {
+    setPrevProfileSyncKey(profileSyncKey);
+    if (!fullName && profile?.full_name) setFullName(profile.full_name);
+    if (!phone && profile?.phone) setPhone(profile.phone);
+    if (!address && profile?.default_address) setAddress(profile.default_address);
+  }
   const [deliveryNote, setDeliveryNote] = useState("");
 
   const [paymentMode, setPaymentMode] = useState<"cod" | "manual_wallet">(
@@ -76,6 +98,10 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [copiedWallet, setCopiedWallet] = useState(false);
+  const [createAccount, setCreateAccount] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const activeItems = useMemo(() => (hydrated ? items : []), [hydrated, items]);
 
@@ -175,6 +201,16 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
       }
     }
 
+    if (createAccount && !user && isSupabaseConfigured()) {
+      const trimmedEmail = accountEmail.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        nextErrors.accountEmail = t.checkout.errors.accountEmailInvalid;
+      }
+      if (accountPassword.length < 6) {
+        nextErrors.accountPassword = t.checkout.errors.accountPasswordMin;
+      }
+    }
+
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -207,8 +243,42 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
         lang,
       });
 
+      let accountSuffix = "";
+      if (createAccount && !user && isSupabaseConfigured()) {
+        try {
+          const trimmedEmail = accountEmail.trim();
+          const res = await fetch("/api/account/activate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderNumber: order.order_number,
+              email: trimmedEmail,
+              password: accountPassword,
+              lang,
+            }),
+          });
+
+          if (res.status === 201) {
+            const supabase = createBrowserSupabaseClient();
+            const { error: signInError } =
+              await supabase.auth.signInWithPassword({
+                email: trimmedEmail,
+                password: accountPassword,
+              });
+            if (!signInError) {
+              await refreshProfile();
+            }
+            accountSuffix = "?account=created";
+          } else if (res.status === 409) {
+            accountSuffix = "?account=exists";
+          }
+        } catch {
+          // Non-blocking: order already succeeded
+        }
+      }
+
       setIsRedirecting(true);
-      router.replace(`/order-success/${order.order_number}`);
+      router.replace(`/order-success/${order.order_number}${accountSuffix}`);
     } catch (err) {
       setSubmitError(
         err instanceof Error
@@ -371,6 +441,34 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
           {t.checkout.subtitle}
         </p>
       </div>
+
+      {/* Optional Sign-In / Signed-In Banner (Guest Checkout remains 100% frictionless) */}
+      {!authLoading && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E0D8] bg-white px-4 py-2.5 text-xs">
+          {user ? (
+            <div className="flex items-center gap-2 text-[#1C1917]">
+              <User className="h-3.5 w-3.5 text-[#C2592B]" aria-hidden="true" />
+              <span>
+                {t.checkout.signedInAs}{" "}
+                <span className="font-bold">
+                  {profile?.full_name || user.email}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 text-[#6B655E]">
+              <User className="h-3.5 w-3.5 text-[#C2592B]" aria-hidden="true" />
+              <span>{t.checkout.signInPrompt}</span>
+              <Link
+                href="/account/login?redirect=/checkout"
+                className="font-semibold text-[#C2592B] hover:underline"
+              >
+                {t.checkout.signInLink} →
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
 
       {submitError && (
         <div
@@ -844,6 +942,116 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
               </div>
             </div>
           </section>
+
+          {/* Optional 1-Step Account Creation (Guests Only) */}
+          {!user && !authLoading && isSupabaseConfigured() && (
+            <section className="rounded-lg border border-[#E5E0D8] bg-white p-4 sm:p-5">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={createAccount}
+                  onChange={(e) => {
+                    setCreateAccount(e.target.checked);
+                    if (!e.target.checked) {
+                      setErrors((prev) => ({
+                        ...prev,
+                        accountEmail: undefined,
+                        accountPassword: undefined,
+                      }));
+                    }
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#E5E0D8] accent-[#C2592B] cursor-pointer"
+                />
+                <span className="text-xs sm:text-sm font-semibold text-[#1C1917] leading-snug">
+                  {t.checkout.createAccountLabel}
+                </span>
+              </label>
+
+              {createAccount && (
+                <div className="mt-4 grid grid-cols-1 gap-3.5 rounded-md border border-[#E5E0D8] bg-[#FAF9F7] p-3.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="checkout-account-email"
+                      className="block text-xs font-semibold text-[#1C1917]"
+                    >
+                      {t.checkout.createAccountEmailLabel} *
+                    </label>
+                    <input
+                      id="checkout-account-email"
+                      type="email"
+                      autoComplete="email"
+                      value={accountEmail}
+                      onChange={(e) => {
+                        setAccountEmail(e.target.value);
+                        if (errors.accountEmail) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            accountEmail: undefined,
+                          }));
+                        }
+                      }}
+                      placeholder={t.checkout.createAccountEmailPlaceholder}
+                      className="mt-1.5 min-h-[44px] w-full rounded-md border border-[#E5E0D8] bg-white px-3 text-sm text-[#1C1917] placeholder:text-[#6B655E]/70 focus:border-[#C2592B] focus:outline-none"
+                    />
+                    {errors.accountEmail && (
+                      <p className="mt-1 text-xs font-medium text-red-600">
+                        {errors.accountEmail}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="checkout-account-password"
+                      className="block text-xs font-semibold text-[#1C1917]"
+                    >
+                      {t.checkout.createAccountPasswordLabel} *
+                    </label>
+                    <div className="relative mt-1.5">
+                      <input
+                        id="checkout-account-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        value={accountPassword}
+                        onChange={(e) => {
+                          setAccountPassword(e.target.value);
+                          if (errors.accountPassword) {
+                            setErrors((prev) => ({
+                              ...prev,
+                              accountPassword: undefined,
+                            }));
+                          }
+                        }}
+                        placeholder={t.checkout.createAccountPasswordPlaceholder}
+                        className="min-h-[44px] w-full rounded-md border border-[#E5E0D8] bg-white pl-3 pr-10 text-sm text-[#1C1917] placeholder:text-[#6B655E]/70 focus:border-[#C2592B] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={
+                          showPassword
+                            ? t.checkout.hidePassword
+                            : t.checkout.showPassword
+                        }
+                        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#6B655E] hover:text-[#1C1917] cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    {errors.accountPassword && (
+                      <p className="mt-1 text-xs font-medium text-red-600">
+                        {errors.accountPassword}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         {/* Right: Sticky Desktop Order Summary (5 cols) */}

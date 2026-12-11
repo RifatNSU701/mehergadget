@@ -13,8 +13,10 @@ import {
   Search,
   ShoppingBag,
   Tag,
+  User,
   X,
 } from "lucide-react";
+import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useHydrated } from "@/hooks/useHydrated";
 import { CATEGORIES, toBengaliDigits } from "@/lib/i18n";
@@ -32,12 +34,18 @@ interface NavbarProps {
 export function Navbar({ storeSettings, categories }: NavbarProps) {
   const router = useRouter();
   const { lang, t } = useLanguage();
+  const { user, profile } = useCustomerAuth();
   const hydrated = useHydrated();
   const items = useCartStore((state) => state.items);
   const totalItems = hydrated
     ? items.reduce((sum, item) => sum + item.quantity, 0)
     : 0;
   const formattedCount = lang === "bn" ? toBengaliDigits(totalItems) : String(totalItems);
+
+  const accountFirstName =
+    profile?.full_name?.trim().split(/\s+/)[0] ||
+    user?.email?.split("@")[0] ||
+    t.header.account;
 
   const hotlineRaw = storeSettings?.hotline || "01700-000000";
   const hotlineHref = `tel:+88${hotlineRaw.replace(/\D/g, "")}`;
@@ -209,17 +217,27 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
               </button>
             </form>
 
-            {/* Right Actions: WhatsApp & Cart */}
-            <div className="flex shrink-0 items-center gap-2.5">
+            {/* Right Actions: WhatsApp, Account & Cart */}
+            <div className="flex shrink-0 items-center gap-2">
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#3E3834] bg-[#292524] px-3.5 text-xs font-semibold text-stone-100 transition-colors hover:border-[#C2592B] hover:text-white"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#3E3834] bg-[#292524] px-3 text-xs font-semibold text-stone-100 transition-colors hover:border-[#C2592B] hover:text-white"
               >
                 <MessageCircle className="h-4 w-4 text-[#D97745]" aria-hidden="true" />
                 <span>{t.header.whatsapp}</span>
               </a>
+
+              <Link
+                href={user ? "/account" : "/account/login"}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#3E3834] bg-[#292524] px-3 text-xs font-semibold text-stone-100 transition-colors hover:border-[#C2592B] hover:text-white max-w-[130px]"
+              >
+                <User className="h-4 w-4 shrink-0 text-[#D97745]" aria-hidden="true" />
+                <span className="truncate">
+                  {user ? accountFirstName : t.header.signIn}
+                </span>
+              </Link>
 
               <button
                 type="button"
@@ -413,6 +431,16 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
               {t.header.quickActions}
             </p>
             <div className="space-y-1">
+              <Link
+                href={user ? "/account" : "/account/login"}
+                onClick={closeMobileMenu}
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#1C1917] bg-[#FAF9F7] border border-[#E5E0D8]"
+              >
+                <User className="h-4 w-4 text-[#C2592B]" aria-hidden="true" />
+                <span className="truncate">
+                  {user ? `${t.header.myAccount} (${accountFirstName})` : t.header.signIn}
+                </span>
+              </Link>
               <Link
                 href="/track-order"
                 onClick={closeMobileMenu}

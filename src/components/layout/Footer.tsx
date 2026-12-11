@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, Mail, MapPin, Phone, ShieldCheck, Truck, Wallet } from "lucide-react";
+import { Clock, Lock, Mail, MapPin, Phone, ShieldCheck, Truck, Wallet } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { toBengaliDigits } from "@/lib/i18n";
 import type { StoreSettings } from "@/types/store";
@@ -158,9 +158,18 @@ export function Footer({ storeSettings }: FooterProps) {
             </span>
           </div>
 
-          <p className="text-xs text-[#6B655E]">
-            © {currentYear} {t.footer.copyright} · {t.footer.builtForBd}
-          </p>
+          <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
+            <p className="text-xs text-[#6B655E] text-center sm:text-right">
+              © {currentYear} {t.footer.copyright} · {t.footer.builtForBd}
+            </p>
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1 text-xs text-stone-400 transition-colors hover:text-[#1C1917]"
+            >
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              <span>{t.footer.adminPortal}</span>
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

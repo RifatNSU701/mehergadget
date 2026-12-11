@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidBdPhone, normalizeBdPhone, normalizeDigits } from "@/lib/phone";
 import type { Order, OrderItem, PaymentMethod, WalletProvider } from "@/types/store";
 
@@ -36,6 +37,47 @@ interface IncomingOrderBody {
 function generateOrderNumber(): string {
   const random4 = Math.floor(1000 + Math.random() * 9000);
   return `MG-2026-${random4}`;
+}
+
+interface DbErrorLike {
+  code?: string;
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+}
+
+function logAndFormatOrderDbError(
+  stage: string,
+  err: DbErrorLike | null | undefined,
+  lang: "en" | "bn"
+): string {
+  console.error(`[POST /api/orders] ${stage} failed`, {
+    code: err?.code,
+    message: err?.message,
+    details: err?.details,
+    hint: err?.hint,
+  });
+
+  const code = err?.code ?? "";
+  if (code === "42501") {
+    return lang === "bn"
+      ? "সার্ভারের ডাটাবেস অনুমতিজনিত সমস্যার কারণে অর্ডার সংরক্ষণ করা যায়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।"
+      : "Order could not be saved due to a database permission configuration issue. Please contact support.";
+  }
+  if (code === "PGRST205" || code === "42P01" || code === "42703") {
+    return lang === "bn"
+      ? "ডাটাবেস স্কিমা সম্পূর্ণ প্রস্তুত নয়। অনুগ্রহ করে অ্যাডমিনকে স্কিমা হালনাগাদ করতে বলুন।"
+      : "Store database tables are not fully initialized yet. Please contact support.";
+  }
+  if (code === "23514") {
+    return lang === "bn"
+      ? "প্রদত্ত অর্ডারের তথ্যে একটি মান গ্রহণযোগ্য নয়। অনুগ্রহ করে তথ্যগুলো যাচাই করে আবার চেষ্টা করুন।"
+      : "One of the order fields failed validation constraints. Please check your details and try again.";
+  }
+
+  return lang === "bn"
+    ? "দুঃখিত, এই মুহূর্তে অর্ডারটি সংরক্ষণ করা যায়নি। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।"
+    : "We could not save your order right now. Please try again in a moment.";
 }
 
 export async function POST(request: Request) {
@@ -138,6 +180,12 @@ export async function POST(request: Request) {
     }
   }
 
+  // Optional authenticated customer user
+  const sessionClient = await createServerSupabaseClient();
+  const {
+    data: { user: signedInUser },
+  } = (await sessionClient?.auth.getUser()) ?? { data: { user: null } };
+
   // 1. Check blocked customer status
   const { data: existingCustomer, error: custLookupErr } = await admin
     .from("customers")
@@ -147,7 +195,7 @@ export async function POST(request: Request) {
 
   if (custLookupErr) {
     return NextResponse.json(
-      { error: "Failed to verify customer status." },
+      { error: logAndFormatOrderDbError("customer_lookup", custLookupErr, lang) },
       { status: 500 }
     );
   }
@@ -239,19 +287,24 @@ export async function POST(request: Request) {
   let customerId: string;
   if (existingCustomer) {
     customerId = existingCustomer.id;
+    const customerUpdate: Record<string, unknown> = {
+      full_name: customerName,
+      default_address: shippingAddress,
+      total_orders: (existingCustomer.total_orders ?? 0) + 1,
+      total_spent: (existingCustomer.total_spent ?? 0) + totalAmount,
+      updated_at: new Date().toISOString(),
+    };
+    if (signedInUser && !existingCustomer.auth_user_id) {
+      customerUpdate.auth_user_id = signedInUser.id;
+      customerUpdate.email = existingCustomer.email || signedInUser.email || "";
+    }
     const { error: updateCustErr } = await admin
       .from("customers")
-      .update({
-        full_name: customerName,
-        default_address: shippingAddress,
-        total_orders: (existingCustomer.total_orders ?? 0) + 1,
-        total_spent: (existingCustomer.total_spent ?? 0) + totalAmount,
-        updated_at: new Date().toISOString(),
-      })
+      .update(customerUpdate)
       .eq("id", customerId);
     if (updateCustErr) {
       return NextResponse.json(
-        { error: "Failed to update customer profile." },
+        { error: logAndFormatOrderDbError("customer_update", updateCustErr, lang) },
         { status: 500 }
       );
     }
@@ -259,9 +312,10 @@ export async function POST(request: Request) {
     const { data: insertedCust, error: insertCustErr } = await admin
       .from("customers")
       .insert({
+        auth_user_id: signedInUser?.id ?? null,
         full_name: customerName,
         phone: customerPhone,
-        email: "",
+        email: signedInUser?.email ?? "",
         default_address: shippingAddress,
         total_orders: 1,
         total_spent: totalAmount,
@@ -272,7 +326,7 @@ export async function POST(request: Request) {
 
     if (insertCustErr || !insertedCust) {
       return NextResponse.json(
-        { error: "Failed to register customer profile." },
+        { error: logAndFormatOrderDbError("customer_insert", insertCustErr, lang) },
         { status: 500 }
       );
     }
@@ -283,6 +337,7 @@ export async function POST(request: Request) {
   let orderNumber = generateOrderNumber();
   const orderPayload = {
     order_number: orderNumber,
+    user_id: signedInUser?.id ?? null,
     customer_id: customerId,
     customer_name: customerName,
     customer_phone: customerPhone,
@@ -321,7 +376,7 @@ export async function POST(request: Request) {
 
   if (orderErr || !insertedOrder) {
     return NextResponse.json(
-      { error: "Failed to create order." },
+      { error: logAndFormatOrderDbError("order_insert", orderErr, lang) },
       { status: 500 }
     );
   }
@@ -348,7 +403,7 @@ export async function POST(request: Request) {
 
   if (itemsErr) {
     return NextResponse.json(
-      { error: "Failed to save order items." },
+      { error: logAndFormatOrderDbError("order_items_insert", itemsErr, lang) },
       { status: 500 }
     );
   }

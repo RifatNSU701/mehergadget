@@ -34,14 +34,25 @@ async function checkAdminAccess(
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isLoginRoute = pathname === "/admin/login";
+  const isAdminRoute = pathname.startsWith("/admin");
+  const isAdminLoginRoute = pathname === "/admin/login";
+  const isAccountAuthRoute =
+    pathname === "/account/login" || pathname === "/account/register";
+  const isProtectedAccountRoute =
+    pathname === "/account" ||
+    (pathname.startsWith("/account/") && !isAccountAuthRoute);
 
   const url = getSupabaseUrl();
   const anonKey = getSupabaseAnonKey();
 
   if (!url || !anonKey) {
-    if (isLoginRoute) return NextResponse.next();
-    return NextResponse.redirect(new URL("/admin/login", request.url));
+    if (isAdminRoute && !isAdminLoginRoute) {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
+    if (isProtectedAccountRoute) {
+      return NextResponse.redirect(new URL("/account/login", request.url));
+    }
+    return NextResponse.next();
   }
 
   let response = NextResponse.next({ request });
@@ -67,30 +78,47 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isLoginRoute) {
-    if (user) {
-      const isAdmin = await checkAdminAccess(user.id, user.email);
-      if (isAdmin) {
-        return NextResponse.redirect(new URL("/admin", request.url));
+  // Admin gateway protection (strictly isolated from customer accounts)
+  if (isAdminRoute) {
+    if (isAdminLoginRoute) {
+      if (user) {
+        const isAdmin = await checkAdminAccess(user.id, user.email);
+        if (isAdmin) {
+          return NextResponse.redirect(new URL("/admin", request.url));
+        }
       }
+      return response;
+    }
+
+    if (!user) {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
+
+    const isAdmin = await checkAdminAccess(user.id, user.email);
+    if (!isAdmin) {
+      const loginUrl = new URL("/admin/login", request.url);
+      loginUrl.searchParams.set("error", "unauthorized");
+      return NextResponse.redirect(loginUrl);
+    }
+
+    return response;
+  }
+
+  // Customer Account route protection
+  if (isAccountAuthRoute) {
+    if (user) {
+      return NextResponse.redirect(new URL("/account", request.url));
     }
     return response;
   }
 
-  if (!user) {
-    return NextResponse.redirect(new URL("/admin/login", request.url));
-  }
-
-  const isAdmin = await checkAdminAccess(user.id, user.email);
-  if (!isAdmin) {
-    const loginUrl = new URL("/admin/login", request.url);
-    loginUrl.searchParams.set("error", "unauthorized");
-    return NextResponse.redirect(loginUrl);
+  if (isProtectedAccountRoute && !user) {
+    return NextResponse.redirect(new URL("/account/login", request.url));
   }
 
   return response;
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/account", "/account/:path*"],
 };
