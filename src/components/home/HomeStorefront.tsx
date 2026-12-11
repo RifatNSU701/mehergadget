@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { getBrands, getProducts } from "@/lib/dataService";
+import type { BrandRecord, HeroBannerRecord, Product } from "@/types/store";
 import { HeroBento } from "@/components/home/HeroBento";
 import { FlashDealsSection } from "@/components/home/FlashDealsSection";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -103,7 +104,17 @@ function BrandWordmark({ brandSlug }: { brandSlug: string }) {
   }
 }
 
-export function HomeStorefront() {
+interface HomeStorefrontProps {
+  initialProducts?: Product[];
+  initialBrands?: BrandRecord[];
+  initialBanners?: HeroBannerRecord[];
+}
+
+export function HomeStorefront({
+  initialProducts,
+  initialBrands,
+  initialBanners,
+}: HomeStorefrontProps) {
   const { lang, t } = useLanguage();
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [selectedWearableTab, setSelectedWearableTab] = useState<string>("all");
@@ -115,8 +126,8 @@ export function HomeStorefront() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const allProducts = getProducts();
-  const brands = getBrands();
+  const allProducts = initialProducts ?? getProducts();
+  const brands = initialBrands ?? getBrands();
 
   const smartphones = allProducts.filter((p) => p.category_slug === "smartphones");
   const filteredSmartphones =
@@ -137,7 +148,7 @@ export function HomeStorefront() {
   return (
     <div className="space-y-6 sm:space-y-8 pb-10">
       {/* 1. Hero Bento Section */}
-      <HeroBento />
+      <HeroBento banners={initialBanners} />
 
       {/* 2. Slim Trust Strip */}
       <section aria-label="Store guarantees" className="mx-auto max-w-7xl px-3.5 sm:px-6">
@@ -215,7 +226,10 @@ export function HomeStorefront() {
       </section>
 
       {/* 4. Flash Deals */}
-      <FlashDealsSection onOrderNotify={setToastMessage} />
+      <FlashDealsSection
+        products={allProducts}
+        onOrderNotify={setToastMessage}
+      />
 
       {/* 5. Featured Smartphones */}
       <section

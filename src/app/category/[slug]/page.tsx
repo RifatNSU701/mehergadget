@@ -1,22 +1,50 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getCategories, getCategoryBySlug } from "@/lib/dataService";
+import { connection } from "next/server";
+import {
+  fetchBrands,
+  fetchCategories,
+  fetchProducts,
+  getCategories,
+  getCategoryBySlug,
+} from "@/lib/dataService";
 import { ShopCatalogView } from "@/components/shop/ShopCatalogView";
 
 export function generateStaticParams() {
   return getCategories().map((cat) => ({ slug: cat.slug }));
 }
 
-export default async function CategoryPage({
+async function LiveCategoryCatalog({
   params,
-}: PageProps<"/category/[slug]">) {
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  await connection();
   const { slug } = await params;
-  const category = getCategoryBySlug(slug);
+  const [products, categories, brands] = await Promise.all([
+    fetchProducts(),
+    fetchCategories(),
+    fetchBrands(),
+  ]);
+  const category = getCategoryBySlug(slug, categories);
 
   if (!category) {
     notFound();
   }
 
+  return (
+    <ShopCatalogView
+      lockedCategorySlug={category.slug}
+      initialProducts={products}
+      initialCategories={categories}
+      initialBrands={brands}
+    />
+  );
+}
+
+export default function CategoryPage({
+  params,
+}: PageProps<"/category/[slug]">) {
   return (
     <Suspense
       fallback={
@@ -25,7 +53,7 @@ export default async function CategoryPage({
         </div>
       }
     >
-      <ShopCatalogView lockedCategorySlug={category.slug} />
+      <LiveCategoryCatalog params={params} />
     </Suspense>
   );
 }

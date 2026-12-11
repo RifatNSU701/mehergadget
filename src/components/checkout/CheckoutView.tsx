@@ -27,8 +27,12 @@ import {
   normalizeDigits,
 } from "@/lib/orderService";
 import { useCartStore } from "@/store/cartStore";
-import type { WalletProvider } from "@/types/store";
+import type { StoreSettings, WalletProvider } from "@/types/store";
 import { BdtPrice } from "@/components/ui/BdtPrice";
+
+interface CheckoutViewProps {
+  storeSettings?: StoreSettings;
+}
 
 interface FormErrors {
   fullName?: string;
@@ -39,7 +43,8 @@ interface FormErrors {
   advanceAmount?: string;
 }
 
-export function CheckoutView() {
+export function CheckoutView({ storeSettings }: CheckoutViewProps) {
+  const settings = storeSettings ?? DEFAULT_STORE_SETTINGS;
   const router = useRouter();
   const { lang, t } = useLanguage();
   const hydrated = useHydrated();
@@ -61,11 +66,12 @@ export function CheckoutView() {
   const [senderPhone, setSenderPhone] = useState("");
   const [trxId, setTrxId] = useState("");
   const [advanceInput, setAdvanceInput] = useState(
-    String(DEFAULT_STORE_SETTINGS.dhaka_delivery_fee)
+    String(settings.dhaka_delivery_fee)
   );
   const [advanceCustomized, setAdvanceCustomized] = useState(false);
 
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
@@ -91,8 +97,8 @@ export function CheckoutView() {
 
   const deliveryFee =
     deliveryZone === "dhaka"
-      ? DEFAULT_STORE_SETTINGS.dhaka_delivery_fee
-      : DEFAULT_STORE_SETTINGS.nationwide_delivery_fee;
+      ? settings.dhaka_delivery_fee
+      : settings.nationwide_delivery_fee;
 
   const grandTotal = subtotal + deliveryFee;
 
@@ -110,21 +116,21 @@ export function CheckoutView() {
     if (!advanceCustomized) {
       const fee =
         zone === "dhaka"
-          ? DEFAULT_STORE_SETTINGS.dhaka_delivery_fee
-          : DEFAULT_STORE_SETTINGS.nationwide_delivery_fee;
+          ? settings.dhaka_delivery_fee
+          : settings.nationwide_delivery_fee;
       setAdvanceInput(String(fee));
     }
   };
 
   const targetWalletNumber =
     walletProvider === "bkash"
-      ? DEFAULT_STORE_SETTINGS.bkash_number
-      : DEFAULT_STORE_SETTINGS.nagad_number;
+      ? settings.bkash_number
+      : settings.nagad_number;
 
   const targetWalletType =
     walletProvider === "bkash"
-      ? DEFAULT_STORE_SETTINGS.bkash_account_type
-      : DEFAULT_STORE_SETTINGS.nagad_account_type;
+      ? settings.bkash_account_type
+      : settings.nagad_account_type;
 
   const handleCopyWallet = async () => {
     try {
@@ -181,6 +187,7 @@ export function CheckoutView() {
       return;
     }
 
+    setSubmitError(null);
     setIsSubmitting(true);
     try {
       const order = await createOrder({
@@ -197,10 +204,19 @@ export function CheckoutView() {
         advanceAmount:
           paymentMode === "manual_wallet" ? liveAdvancePaid : undefined,
         items: activeItems,
+        lang,
       });
 
       setIsRedirecting(true);
       router.replace(`/order-success/${order.order_number}`);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : lang === "bn"
+            ? "অর্ডার সম্পন্ন করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            : "Could not place your order. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -356,6 +372,15 @@ export function CheckoutView() {
         </p>
       </div>
 
+      {submitError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm font-medium text-red-700"
+        >
+          {submitError}
+        </div>
+      )}
+
       {/* Mobile Collapsible Order Summary (< lg) */}
       <div className="mb-4 overflow-hidden rounded-lg border border-[#E5E0D8] bg-white lg:hidden">
         <button
@@ -494,7 +519,7 @@ export function CheckoutView() {
                         {t.checkout.insideDhaka}
                       </span>
                       <BdtPrice
-                        amount={DEFAULT_STORE_SETTINGS.dhaka_delivery_fee}
+                        amount={settings.dhaka_delivery_fee}
                         className="text-xs font-bold text-[#9E441E]"
                       />
                     </div>
@@ -524,7 +549,7 @@ export function CheckoutView() {
                         {t.checkout.outsideDhaka}
                       </span>
                       <BdtPrice
-                        amount={DEFAULT_STORE_SETTINGS.nationwide_delivery_fee}
+                        amount={settings.nationwide_delivery_fee}
                         className="text-xs font-bold text-[#9E441E]"
                       />
                     </div>

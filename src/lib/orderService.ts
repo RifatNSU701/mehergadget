@@ -1,4 +1,6 @@
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
+import { isValidBdPhone, normalizeBdPhone, normalizeDigits } from "@/lib/phone";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useCartStore, type CartItem } from "@/store/cartStore";
 import type {
   Customer,
@@ -8,41 +10,11 @@ import type {
   WalletProvider,
 } from "@/types/store";
 
+export { isValidBdPhone, normalizeBdPhone, normalizeDigits };
+
 const ORDERS_STORAGE_KEY = "mehergadget_orders_v1";
 const CUSTOMERS_STORAGE_KEY = "mehergadget_customers_v1";
 const LAST_ORDER_KEY = "mehergadget_last_order_v1";
-
-const BN_TO_EN_DIGITS: Record<string, string> = {
-  "০": "0",
-  "১": "1",
-  "২": "2",
-  "৩": "3",
-  "৪": "4",
-  "৫": "5",
-  "৬": "6",
-  "৭": "7",
-  "৮": "8",
-  "৯": "9",
-};
-
-export function normalizeDigits(input: string): string {
-  return input
-    .replace(/[০-৯]/g, (ch) => BN_TO_EN_DIGITS[ch] ?? ch)
-    .replace(/[\s\-+()]/g, "");
-}
-
-export function normalizeBdPhone(input: string): string {
-  let digits = normalizeDigits(input);
-  if (digits.startsWith("8801") && digits.length === 13) {
-    digits = digits.slice(2);
-  }
-  return digits;
-}
-
-export function isValidBdPhone(input: string): boolean {
-  const normalized = normalizeBdPhone(input);
-  return /^01[3-9]\d{8}$/.test(normalized);
-}
 
 export const SEEDED_ORDERS: Order[] = [
   {
@@ -142,7 +114,7 @@ function writeStoredOrders(orders: Order[]): void {
   try {
     window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage errors
   }
 }
 
@@ -163,11 +135,11 @@ function writeStoredCustomers(customers: Customer[]): void {
   try {
     window.localStorage.setItem(CUSTOMERS_STORAGE_KEY, JSON.stringify(customers));
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage errors
   }
 }
 
-function getAllOrdersMerged(): Order[] {
+function getAllLocalOrdersMerged(): Order[] {
   const stored = readStoredOrders();
   const storedNumbers = new Set(stored.map((o) => o.order_number));
   const missingSeeds = SEEDED_ORDERS.filter(
@@ -176,7 +148,22 @@ function getAllOrdersMerged(): Order[] {
   return [...stored, ...missingSeeds];
 }
 
-function generateOrderNumber(existingNumbers: Set<string>): string {
+function saveLastOrderRef(orderNumber: string, customerPhone: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LAST_ORDER_KEY,
+      JSON.stringify({
+        order_number: orderNumber,
+        customer_phone: customerPhone,
+      })
+    );
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function generateLocalOrderNumber(existingNumbers: Set<string>): string {
   for (let attempt = 0; attempt < 25; attempt += 1) {
     const random4 = Math.floor(1000 + Math.random() * 9000);
     const candidate = `MG-2026-${random4}`;
@@ -199,19 +186,37 @@ export interface CreateOrderPayload {
   trxId?: string;
   advanceAmount?: number;
   items: CartItem[];
+  lang?: "en" | "bn";
 }
 
-/**
- * Supabase-ready Order Creation Service.
- * In Phase 5, swap the localStorage persistence below with Supabase `orders`, `order_items`,
- * and `customers` RPC / table inserts while keeping this exact contract.
- */
 export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
-  const existingOrders = getAllOrdersMerged();
+  if (isSupabaseConfigured()) {
+    const res = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    const data = (await res.json()) as { order?: Order; error?: string };
+
+    if (!res.ok) {
+      // Fallback to localStorage only if server indicates Supabase admin is unconfigured (503)
+      if (res.status !== 503) {
+        throw new Error(data.error || "Failed to place order.");
+      }
+    } else if (data.order) {
+      saveLastOrderRef(data.order.order_number, data.order.customer_phone);
+      useCartStore.getState().clearCart();
+      return data.order;
+    }
+  }
+
+  // Fallback localStorage implementation
+  const existingOrders = getAllLocalOrdersMerged();
   const existingNumbers = new Set(existingOrders.map((o) => o.order_number));
 
   const orderId = `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-  const orderNumber = generateOrderNumber(existingNumbers);
+  const orderNumber = generateLocalOrderNumber(existingNumbers);
   const normalizedPhone = normalizeBdPhone(payload.customerPhone);
 
   const deliveryFee =
@@ -240,7 +245,6 @@ export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
     ? payload.walletProvider ?? "bkash"
     : "cod";
 
-  // Upsert Customer record
   const customers = readStoredCustomers();
   const existingCustomerIdx = customers.findIndex(
     (c) => normalizeBdPhone(c.phone) === normalizedPhone
@@ -311,12 +315,14 @@ export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
       ? "pending_verification"
       : "unpaid",
     wallet_provider: isManualWallet ? payload.walletProvider ?? "bkash" : undefined,
-    sender_phone: isManualWallet && payload.senderPhone
-      ? normalizeBdPhone(payload.senderPhone)
-      : undefined,
-    trx_id: isManualWallet && payload.trxId
-      ? payload.trxId.trim().toUpperCase()
-      : undefined,
+    sender_phone:
+      isManualWallet && payload.senderPhone
+        ? normalizeBdPhone(payload.senderPhone)
+        : undefined,
+    trx_id:
+      isManualWallet && payload.trxId
+        ? payload.trxId.trim().toUpperCase()
+        : undefined,
     status: "pending",
     items: orderItems,
     created_at: new Date().toISOString(),
@@ -324,21 +330,7 @@ export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
 
   const stored = readStoredOrders();
   writeStoredOrders([newOrder, ...stored]);
-
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(
-        LAST_ORDER_KEY,
-        JSON.stringify({
-          order_number: newOrder.order_number,
-          customer_phone: newOrder.customer_phone,
-        })
-      );
-    } catch {
-      // Ignore storage error
-    }
-  }
-
+  saveLastOrderRef(newOrder.order_number, newOrder.customer_phone);
   useCartStore.getState().clearCart();
 
   return newOrder;
@@ -347,8 +339,30 @@ export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
 export async function getOrderByNumber(
   orderNumber: string
 ): Promise<Order | null> {
+  if (isSupabaseConfigured()) {
+    try {
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(orderNumber.trim())}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { order?: Order };
+        if (data.order) return data.order;
+      }
+      if (res.status === 404) {
+        const seedMatch = SEEDED_ORDERS.find(
+          (o) =>
+            o.order_number.toUpperCase() === orderNumber.trim().toUpperCase()
+        );
+        return seedMatch ?? null;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
   const normalizedTarget = orderNumber.trim().toUpperCase();
-  const match = getAllOrdersMerged().find(
+  const match = getAllLocalOrdersMerged().find(
     (o) => o.order_number.toUpperCase() === normalizedTarget
   );
   return match ?? null;
@@ -362,7 +376,30 @@ export async function trackOrder(
   const normalizedPhone = normalizeBdPhone(phone);
   if (!normalizedTarget || !normalizedPhone) return null;
 
-  const match = getAllOrdersMerged().find(
+  if (isSupabaseConfigured()) {
+    try {
+      const res = await fetch(
+        `/api/orders/track?orderNumber=${encodeURIComponent(normalizedTarget)}&phone=${encodeURIComponent(normalizedPhone)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { order?: Order };
+        if (data.order) return data.order;
+      }
+      if (res.status === 404) {
+        const seedMatch = SEEDED_ORDERS.find(
+          (o) =>
+            o.order_number.toUpperCase() === normalizedTarget &&
+            normalizeBdPhone(o.customer_phone) === normalizedPhone
+        );
+        return seedMatch ?? null;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
+  const match = getAllLocalOrdersMerged().find(
     (o) =>
       o.order_number.toUpperCase() === normalizedTarget &&
       normalizeBdPhone(o.customer_phone) === normalizedPhone

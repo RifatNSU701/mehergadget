@@ -1,6 +1,13 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import {
-  getProductBySlug,
+  fetchBrands,
+  fetchCategories,
+  fetchProductBySlug,
+  fetchProducts,
+  getBrandBySlug,
+  getCategoryBySlug,
   getProducts,
   getRelatedProducts,
 } from "@/lib/dataService";
@@ -10,19 +17,50 @@ export function generateStaticParams() {
   return getProducts().map((product) => ({ slug: product.slug }));
 }
 
-export default async function ProductPage({
+async function LiveProductDetail({
   params,
-}: PageProps<"/product/[slug]">) {
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  await connection();
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const [product, allProducts, categories, brands] = await Promise.all([
+    fetchProductBySlug(slug),
+    fetchProducts(),
+    fetchCategories(),
+    fetchBrands(),
+  ]);
 
   if (!product) {
     notFound();
   }
 
-  const relatedProducts = getRelatedProducts(product, 4);
+  const relatedProducts = getRelatedProducts(product, 4, allProducts);
+  const categoryInfo = getCategoryBySlug(product.category_slug, categories);
+  const brandInfo = getBrandBySlug(product.brand_slug, brands);
 
   return (
-    <ProductDetailView product={product} relatedProducts={relatedProducts} />
+    <ProductDetailView
+      product={product}
+      relatedProducts={relatedProducts}
+      categoryInfo={categoryInfo}
+      brandInfo={brandInfo}
+    />
+  );
+}
+
+export default function ProductPage({
+  params,
+}: PageProps<"/product/[slug]">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-[#6B655E]">
+          Loading product details...
+        </div>
+      }
+    >
+      <LiveProductDetail params={params} />
+    </Suspense>
   );
 }

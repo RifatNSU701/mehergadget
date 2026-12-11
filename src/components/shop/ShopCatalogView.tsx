@@ -17,13 +17,24 @@ import {
   getCategories,
   getCategoryBySlug,
   getFilteredProducts,
+  getProducts,
 } from "@/lib/dataService";
 import { toBengaliDigits } from "@/lib/i18n";
-import type { ProductCondition, SortOption, WarrantyType } from "@/types/store";
+import type {
+  BrandRecord,
+  CategoryRecord,
+  Product,
+  ProductCondition,
+  SortOption,
+  WarrantyType,
+} from "@/types/store";
 import { ProductCard } from "@/components/product/ProductCard";
 
 interface ShopCatalogViewProps {
   lockedCategorySlug?: string;
+  initialProducts?: Product[];
+  initialCategories?: CategoryRecord[];
+  initialBrands?: BrandRecord[];
 }
 
 interface FilterState {
@@ -50,7 +61,12 @@ const DEFAULT_FILTERS: FilterState = {
   inStockOnly: false,
 };
 
-export function ShopCatalogView({ lockedCategorySlug }: ShopCatalogViewProps) {
+export function ShopCatalogView({
+  lockedCategorySlug,
+  initialProducts,
+  initialCategories,
+  initialBrands,
+}: ShopCatalogViewProps) {
   const { lang, t } = useLanguage();
   const searchParams = useSearchParams();
 
@@ -107,28 +123,44 @@ export function ShopCatalogView({ lockedCategorySlug }: ShopCatalogViewProps) {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  const categories = getCategories();
-  const brands = getBrands();
-  const facets = useMemo(() => getAvailableFilterFacets(), []);
+  const sourceProducts = useMemo(
+    () => initialProducts ?? getProducts(),
+    [initialProducts]
+  );
+  const categories = useMemo(
+    () => initialCategories ?? getCategories(),
+    [initialCategories]
+  );
+  const brands = useMemo(
+    () => initialBrands ?? getBrands(),
+    [initialBrands]
+  );
+  const facets = useMemo(
+    () => getAvailableFilterFacets(sourceProducts),
+    [sourceProducts]
+  );
   const lockedCategory = lockedCategorySlug
-    ? getCategoryBySlug(lockedCategorySlug)
+    ? getCategoryBySlug(lockedCategorySlug, categories)
     : undefined;
 
   const filteredProducts = useMemo(() => {
-    return getFilteredProducts({
-      q: urlQuery,
-      category: lockedCategorySlug ?? filters.category,
-      brands: filters.brands,
-      minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
-      maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
-      ram: filters.ram,
-      storage: filters.storage,
-      condition: filters.condition || undefined,
-      warranty: filters.warranty || undefined,
-      inStockOnly: filters.inStockOnly,
-      sort,
-    });
-  }, [urlQuery, lockedCategorySlug, filters, sort]);
+    return getFilteredProducts(
+      {
+        q: urlQuery,
+        category: lockedCategorySlug ?? filters.category,
+        brands: filters.brands,
+        minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
+        maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
+        ram: filters.ram,
+        storage: filters.storage,
+        condition: filters.condition || undefined,
+        warranty: filters.warranty || undefined,
+        inStockOnly: filters.inStockOnly,
+        sort,
+      },
+      sourceProducts
+    );
+  }, [urlQuery, lockedCategorySlug, filters, sort, sourceProducts]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;

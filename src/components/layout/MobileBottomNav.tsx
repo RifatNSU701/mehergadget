@@ -32,8 +32,12 @@ export function MobileBottomNav() {
     openCartDrawer,
   } = useUIStore();
 
-  // PDP & Checkout routes provide their own dedicated sticky bottom Buy / Confirm Bar
-  if (pathname?.startsWith("/product/") || pathname === "/checkout") {
+  // PDP, Checkout, and Admin routes provide their own navigation / buy bars
+  if (
+    pathname?.startsWith("/product/") ||
+    pathname === "/checkout" ||
+    pathname?.startsWith("/admin")
+  ) {
     return null;
   }
 

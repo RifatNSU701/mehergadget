@@ -28,18 +28,28 @@ import {
 import { formatBDT, toBengaliDigits } from "@/lib/i18n";
 import { buildCartItemPayload, useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
-import type { Product, ProductSpec, ProductVariant } from "@/types/store";
+import type {
+  BrandRecord,
+  CategoryRecord,
+  Product,
+  ProductSpec,
+  ProductVariant,
+} from "@/types/store";
 import { BdtPrice } from "@/components/ui/BdtPrice";
 import { ProductCard } from "@/components/product/ProductCard";
 
 interface ProductDetailViewProps {
   product: Product;
   relatedProducts: Product[];
+  categoryInfo?: CategoryRecord;
+  brandInfo?: BrandRecord;
 }
 
 export function ProductDetailView({
   product,
   relatedProducts,
+  categoryInfo,
+  brandInfo,
 }: ProductDetailViewProps) {
   const router = useRouter();
   const { lang, t } = useLanguage();
@@ -160,8 +170,8 @@ export function ProductDetailView({
   const warrantyLabel =
     lang === "bn" ? product.warranty_label_bn : product.warranty_label_en;
 
-  const category = getCategoryBySlug(product.category_slug);
-  const brand = getBrandBySlug(product.brand_slug);
+  const category = categoryInfo ?? getCategoryBySlug(product.category_slug);
+  const brand = brandInfo ?? getBrandBySlug(product.brand_slug);
 
   const activeImage =
     product.images[activeImageIdx] ?? product.images[0];

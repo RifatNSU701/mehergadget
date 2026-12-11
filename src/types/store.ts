@@ -143,6 +143,25 @@ export interface Order {
   created_at: string;
 }
 
+export interface HeroBannerRecord {
+  id: string;
+  slot: "hero_slide" | "promo_top" | "promo_bottom";
+  title_en: string;
+  title_bn: string;
+  subtitle_en: string;
+  subtitle_bn: string;
+  badge_en: string;
+  badge_bn: string;
+  price_label_en: string;
+  price_label_bn: string;
+  cta_label_en: string;
+  cta_label_bn: string;
+  cta_href: string;
+  image_url: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
 export interface StoreSettings {
   store_name: string;
   hotline: string;

@@ -6,15 +6,20 @@ import { ArrowRight, Zap } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { getProducts } from "@/lib/dataService";
 import { toBengaliDigits } from "@/lib/i18n";
+import type { Product } from "@/types/store";
 import { ProductCard } from "@/components/product/ProductCard";
 
 interface FlashDealsSectionProps {
+  products?: Product[];
   onOrderNotify?: (message: string) => void;
 }
 
 const INITIAL_SECONDS = 14 * 3600 + 28 * 60 + 45;
 
-export function FlashDealsSection({ onOrderNotify }: FlashDealsSectionProps) {
+export function FlashDealsSection({
+  products,
+  onOrderNotify,
+}: FlashDealsSectionProps) {
   const { lang, t } = useLanguage();
   const [secondsLeft, setSecondsLeft] = useState(INITIAL_SECONDS);
 
@@ -34,7 +39,9 @@ export function FlashDealsSection({ onOrderNotify }: FlashDealsSectionProps) {
     return lang === "bn" ? toBengaliDigits(padded) : padded;
   };
 
-  const flashProducts = getProducts().filter((product) => product.is_flash_deal);
+  const flashProducts = (products ?? getProducts()).filter(
+    (product) => product.is_flash_deal
+  );
 
   return (
     <section

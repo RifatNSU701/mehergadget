@@ -5,12 +5,69 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, CreditCard, Headphones } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import type { HeroBannerRecord } from "@/types/store";
 import { BdtPrice } from "@/components/ui/BdtPrice";
 
-export function HeroBento() {
-  const { t } = useLanguage();
-  const slides = t.hero.slides;
-  const promos = t.hero.promos;
+interface HeroBentoProps {
+  banners?: HeroBannerRecord[];
+}
+
+export function HeroBento({ banners }: HeroBentoProps) {
+  const { lang, t } = useLanguage();
+
+  const dbSlides = banners?.filter((b) => b.slot === "hero_slide") ?? [];
+  const dbPromoTop = banners?.find((b) => b.slot === "promo_top");
+  const dbPromoBottom = banners?.find((b) => b.slot === "promo_bottom");
+
+  const slides =
+    dbSlides.length > 0
+      ? dbSlides.map((b) => ({
+          id: b.id,
+          badge: lang === "bn" ? b.badge_bn : b.badge_en,
+          title: lang === "bn" ? b.title_bn : b.title_en,
+          subtitle: lang === "bn" ? b.subtitle_bn : b.subtitle_en,
+          price: Number(b.price_label_en) || 0,
+          ctaLabel: lang === "bn" ? b.cta_label_bn : b.cta_label_en,
+          href: b.cta_href,
+          image: b.image_url,
+          accentTag: t.hero.slides[0]?.accentTag ?? "0% EMI Available",
+        }))
+      : t.hero.slides;
+
+  const promos = [
+    dbPromoTop
+      ? {
+          id: dbPromoTop.id,
+          eyebrow: lang === "bn" ? dbPromoTop.badge_bn : dbPromoTop.badge_en,
+          title: lang === "bn" ? dbPromoTop.title_bn : dbPromoTop.title_en,
+          subtitle:
+            lang === "bn" ? dbPromoTop.subtitle_bn : dbPromoTop.subtitle_en,
+          cta: lang === "bn" ? dbPromoTop.cta_label_bn : dbPromoTop.cta_label_en,
+          href: dbPromoTop.cta_href,
+          image: dbPromoTop.image_url,
+        }
+      : t.hero.promos[0],
+    dbPromoBottom
+      ? {
+          id: dbPromoBottom.id,
+          eyebrow:
+            lang === "bn" ? dbPromoBottom.badge_bn : dbPromoBottom.badge_en,
+          title:
+            lang === "bn" ? dbPromoBottom.title_bn : dbPromoBottom.title_en,
+          subtitle:
+            lang === "bn"
+              ? dbPromoBottom.subtitle_bn
+              : dbPromoBottom.subtitle_en,
+          cta:
+            lang === "bn"
+              ? dbPromoBottom.cta_label_bn
+              : dbPromoBottom.cta_label_en,
+          href: dbPromoBottom.cta_href,
+          image: dbPromoBottom.image_url,
+        }
+      : t.hero.promos[1],
+  ];
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
@@ -50,7 +107,6 @@ export function HeroBento() {
           }}
         >
           <div className="relative flex min-h-[250px] sm:min-h-[320px] lg:min-h-[360px] flex-col justify-between p-5 sm:p-8 lg:p-9">
-            {/* Background Device Visual */}
             <div className="pointer-events-none absolute inset-0">
               <Image
                 src={currentSlide.image}
@@ -66,7 +122,6 @@ export function HeroBento() {
               />
             </div>
 
-            {/* Slide Content */}
             <div className="relative z-10 max-w-md space-y-2.5 sm:space-y-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center rounded-md border border-[#C2592B]/40 bg-[#C2592B]/20 px-2.5 py-0.5 text-[10.5px] sm:text-xs font-semibold text-[#F4B89A]">
@@ -86,7 +141,6 @@ export function HeroBento() {
               </p>
             </div>
 
-            {/* Bottom CTA & Price Row */}
             <div className="relative z-10 mt-5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 sm:gap-4">
                 <Link
@@ -97,18 +151,19 @@ export function HeroBento() {
                   <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                 </Link>
 
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
-                    {t.hero.startingAt}
-                  </span>
-                  <BdtPrice
-                    amount={currentSlide.price}
-                    className="text-sm sm:text-lg font-bold text-[#F4B89A]"
-                  />
-                </div>
+                {currentSlide.price > 0 && (
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                      {t.hero.startingAt}
+                    </span>
+                    <BdtPrice
+                      amount={currentSlide.price}
+                      className="text-sm sm:text-lg font-bold text-[#F4B89A]"
+                    />
+                  </div>
+                )}
               </div>
 
-              {/* Dots */}
               <div className="flex items-center gap-1.5" role="tablist" aria-label="Hero slides">
                 {slides.map((slide, idx) => (
                   <button
@@ -128,7 +183,6 @@ export function HeroBento() {
               </div>
             </div>
 
-            {/* Desktop Prev/Next Arrows */}
             <div className="hidden sm:flex absolute right-4 top-4 z-10 items-center gap-1.5">
               <button
                 type="button"
@@ -150,9 +204,8 @@ export function HeroBento() {
           </div>
         </div>
 
-        {/* 4-Column Stacked Promo Banners (2-col compact row on mobile) */}
+        {/* 4-Column Stacked Promo Banners */}
         <div className="grid grid-cols-2 gap-2.5 lg:col-span-4 lg:grid-cols-1 lg:gap-3.5">
-          {/* Promo 1: Matte Espresso 0% EMI & Exchange */}
           <Link
             href={promos[0].href}
             className="group relative flex flex-col justify-between overflow-hidden rounded-lg border border-[#292524] bg-[#1C1917] p-3.5 sm:p-5 text-white transition-colors hover:border-[#C2592B]/60"
@@ -182,7 +235,6 @@ export function HeroBento() {
             </span>
           </Link>
 
-          {/* Promo 2: Light Matte Stone Original Audio & Accessories */}
           <Link
             href={promos[1].href}
             className="group relative flex flex-col justify-between overflow-hidden rounded-lg border border-[#E5E0D8] bg-white p-3.5 sm:p-5 text-[#1C1917] transition-colors hover:border-[#C2592B]/50"
