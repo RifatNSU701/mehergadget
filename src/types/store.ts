@@ -57,18 +57,27 @@ export interface Product {
 }
 
 export interface CategoryRecord {
+  id?: string;
   slug: string;
   name_en: string;
   name_bn: string;
   subtitle_en: string;
   subtitle_bn: string;
+  icon_name?: string;
+  image_url?: string;
+  sort_order?: number;
+  is_active?: boolean;
 }
 
 export interface BrandRecord {
+  id?: string;
   slug: string;
   name: string;
+  logo_url?: string;
   tagline_en: string;
   tagline_bn: string;
+  sort_order?: number;
+  is_active?: boolean;
 }
 
 export interface Customer {
@@ -80,8 +89,10 @@ export interface Customer {
   total_orders: number;
   total_spent: number;
   is_blocked: boolean;
+  block_reason?: string;
   admin_notes: string;
   created_at?: string;
+  updated_at?: string;
 }
 
 export type OrderStatus =
@@ -96,6 +107,7 @@ export type PaymentVerificationStatus =
   | "unpaid"
   | "pending_verification"
   | "verified"
+  | "paid"
   | "rejected";
 
 export type PaymentMethod = "cod" | "bkash" | "nagad" | "card_emi";
@@ -139,8 +151,11 @@ export interface Order {
   sender_phone?: string;
   trx_id?: string;
   status: OrderStatus;
+  stock_restored?: boolean;
+  admin_note?: string;
   items: OrderItem[];
   created_at: string;
+  updated_at?: string;
 }
 
 export interface HeroBannerRecord {
@@ -164,6 +179,8 @@ export interface HeroBannerRecord {
 
 export interface StoreSettings {
   store_name: string;
+  tagline_en: string;
+  tagline_bn: string;
   hotline: string;
   whatsapp_number: string;
   support_email: string;

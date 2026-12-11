@@ -515,7 +515,8 @@ export const DICTIONARY = {
       paymentBadges: {
         unpaid: "COD — Unpaid",
         pending_verification: "Advance Pending Verification",
-        verified: "Payment Verified",
+        verified: "Advance Verified",
+        paid: "Fully Paid",
         rejected: "Payment Rejected",
       },
       orderSummary: "Order Summary",
@@ -983,7 +984,8 @@ export const DICTIONARY = {
       paymentBadges: {
         unpaid: "ক্যাশ অন ডেলিভারি — অপরিশোধিত",
         pending_verification: "অগ্রিম পেমেন্ট যাচাই চলছে",
-        verified: "পেমেন্ট যাচাইকৃত",
+        verified: "অগ্রিম যাচাইকৃত",
+        paid: "সম্পূর্ণ পরিশোধিত",
         rejected: "পেমেন্ট প্রত্যাখ্যাত",
       },
       orderSummary: "অর্ডার সারসংক্ষেপ",

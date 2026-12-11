@@ -20,10 +20,16 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { CATEGORIES, toBengaliDigits } from "@/lib/i18n";
 import { useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
+import type { CategoryRecord, StoreSettings } from "@/types/store";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { LanguageToggle } from "@/components/layout/LanguageToggle";
 
-export function Navbar() {
+interface NavbarProps {
+  storeSettings?: StoreSettings;
+  categories?: CategoryRecord[];
+}
+
+export function Navbar({ storeSettings, categories }: NavbarProps) {
   const router = useRouter();
   const { lang, t } = useLanguage();
   const hydrated = useHydrated();
@@ -32,6 +38,38 @@ export function Navbar() {
     ? items.reduce((sum, item) => sum + item.quantity, 0)
     : 0;
   const formattedCount = lang === "bn" ? toBengaliDigits(totalItems) : String(totalItems);
+
+  const hotlineRaw = storeSettings?.hotline || "01700-000000";
+  const hotlineHref = `tel:+88${hotlineRaw.replace(/\D/g, "")}`;
+  const hotlineDisplay =
+    lang === "bn" ? toBengaliDigits(hotlineRaw) : hotlineRaw;
+  const whatsappUrl = `https://wa.me/${(storeSettings?.whatsapp_number || "8801700000000").replace(/\D/g, "")}`;
+  const taglineDisplay = storeSettings
+    ? lang === "bn"
+      ? storeSettings.tagline_bn
+      : storeSettings.tagline_en
+    : t.brandTagline;
+
+  const navCategories =
+    categories && categories.length > 0
+      ? [
+          ...categories.map((c) => ({
+            slug: c.slug,
+            href: `/category/${c.slug}`,
+            label: { en: c.name_en, bn: c.name_bn },
+          })),
+          {
+            slug: "all-products",
+            href: "/shop",
+            label: { en: "All Gadgets", bn: "সকল গ্যাজেট" },
+          },
+          {
+            slug: "brands",
+            href: "/#brands",
+            label: { en: "Brands", bn: "ব্র্যান্ডসমূহ" },
+          },
+        ]
+      : CATEGORIES;
 
   const {
     isMobileMenuOpen,
@@ -98,12 +136,12 @@ export function Navbar() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-1.5">
           <div className="flex items-center gap-4">
             <a
-              href="tel:+8801700000000"
+              href={hotlineHref}
               className="inline-flex items-center gap-1.5 font-medium text-stone-200 transition-colors hover:text-[#D97745]"
             >
               <Phone className="h-3 w-3 text-[#D97745]" aria-hidden="true" />
               <span>{t.utility.hotlineLabel}:</span>
-              <span className="tabular-nums font-semibold">{t.utility.hotlineNumber}</span>
+              <span className="tabular-nums font-semibold">{hotlineDisplay}</span>
             </a>
             <span className="h-3 w-px bg-[#292524]" aria-hidden="true" />
             <Link
@@ -142,7 +180,7 @@ export function Navbar() {
         <div className="hidden lg:block bg-[#1C1917] text-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-7 px-6 py-2.5">
             <Link href="/" className="group shrink-0 focus:outline-none">
-              <BrandLogo variant="dark-bg" tagline={t.brandTagline} />
+              <BrandLogo variant="dark-bg" tagline={taglineDisplay} />
             </Link>
 
             {/* Wide Crisp White Search Bar */}
@@ -174,7 +212,7 @@ export function Navbar() {
             {/* Right Actions: WhatsApp & Cart */}
             <div className="flex shrink-0 items-center gap-2.5">
               <a
-                href="https://wa.me/8801700000000"
+                href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#3E3834] bg-[#292524] px-3.5 text-xs font-semibold text-stone-100 transition-colors hover:border-[#C2592B] hover:text-white"
@@ -206,7 +244,7 @@ export function Navbar() {
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between px-6">
             <ul className="flex items-center gap-1 overflow-x-auto">
-              {CATEGORIES.map((category) => (
+              {navCategories.map((category) => (
                 <li key={category.slug} className="shrink-0">
                   <Link
                     href={category.href}
@@ -339,7 +377,7 @@ export function Navbar() {
           }`}
         >
           <div className="flex items-center justify-between bg-[#1C1917] px-4 py-3.5 text-white">
-            <BrandLogo variant="dark-bg" compact tagline={t.brandTagline} />
+            <BrandLogo variant="dark-bg" compact tagline={taglineDisplay} />
             <button
               type="button"
               onClick={closeMobileMenu}
@@ -355,7 +393,7 @@ export function Navbar() {
               {t.header.menuTitle}
             </p>
             <ul className="space-y-1">
-              {CATEGORIES.map((category) => (
+              {navCategories.map((category) => (
                 <li key={category.slug}>
                   <Link
                     href={category.href}
@@ -392,12 +430,12 @@ export function Navbar() {
                 <span>{t.utility.offers}</span>
               </Link>
               <a
-                href="tel:+8801700000000"
+                href={hotlineHref}
                 className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#1C1917] hover:bg-[#FAF9F7]"
               >
                 <Phone className="h-4 w-4 text-[#C2592B]" aria-hidden="true" />
                 <span>
-                  {t.utility.hotlineLabel}: {t.utility.hotlineNumber}
+                  {t.utility.hotlineLabel}: {hotlineDisplay}
                 </span>
               </a>
             </div>
@@ -405,7 +443,7 @@ export function Navbar() {
 
           <div className="border-t border-[#E5E0D8] bg-[#FAF9F7] p-4">
             <a
-              href="https://wa.me/8801700000000"
+              href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C2592B] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9E441E]"

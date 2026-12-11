@@ -2,6 +2,8 @@ import type { StoreSettings } from "@/types/store";
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   store_name: "MeherGadget",
+  tagline_en: "Authentic Tech & Mobile Store",
+  tagline_bn: "বিশ্বস্ত প্রযুক্তি ও স্মার্টফোন স্টোর",
   hotline: "01700-000000",
   whatsapp_number: "8801700000000",
   support_email: "support@mehergadget.com.bd",

@@ -539,6 +539,8 @@ export async function fetchStoreSettings(): Promise<StoreSettings> {
 
     return {
       store_name: data.store_name ?? DEFAULT_STORE_SETTINGS.store_name,
+      tagline_en: data.tagline_en ?? DEFAULT_STORE_SETTINGS.tagline_en,
+      tagline_bn: data.tagline_bn ?? DEFAULT_STORE_SETTINGS.tagline_bn,
       hotline: data.hotline ?? DEFAULT_STORE_SETTINGS.hotline,
       whatsapp_number:
         data.whatsapp_number ?? DEFAULT_STORE_SETTINGS.whatsapp_number,

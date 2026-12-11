@@ -3,11 +3,28 @@
 import Link from "next/link";
 import { Clock, Mail, MapPin, Phone, ShieldCheck, Truck, Wallet } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { toBengaliDigits } from "@/lib/i18n";
+import type { StoreSettings } from "@/types/store";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 
-export function Footer() {
-  const { t } = useLanguage();
+interface FooterProps {
+  storeSettings?: StoreSettings;
+}
+
+export function Footer({ storeSettings }: FooterProps) {
+  const { lang, t } = useLanguage();
   const currentYear = 2026;
+
+  const hotlineRaw = storeSettings?.hotline || "01700-000000";
+  const hotlineHref = `tel:+88${hotlineRaw.replace(/\D/g, "")}`;
+  const hotlineDisplay =
+    lang === "bn" ? toBengaliDigits(hotlineRaw) : hotlineRaw;
+  const emailDisplay = storeSettings?.support_email || t.footer.emailValue;
+  const showroomAddressDisplay = storeSettings
+    ? lang === "bn"
+      ? storeSettings.showroom_address_bn
+      : storeSettings.showroom_address_en
+    : t.footer.showroomAddress;
 
   return (
     <footer className="border-t border-[#E5E0D8] bg-white text-[#1C1917]">
@@ -98,19 +115,19 @@ export function Footer() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#C2592B]" aria-hidden="true" />
                 <div>
                   <p className="font-medium text-[#1C1917]">{t.footer.showroomLabel}</p>
-                  <p className="mt-0.5">{t.footer.showroomAddress}</p>
+                  <p className="mt-0.5">{showroomAddressDisplay}</p>
                 </div>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-[#C2592B]" aria-hidden="true" />
-                <a href="tel:+8801700000000" className="hover:text-[#C2592B]">
-                  {t.utility.hotlineNumber}
+                <a href={hotlineHref} className="hover:text-[#C2592B] tabular-nums">
+                  {hotlineDisplay}
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-[#C2592B]" aria-hidden="true" />
-                <a href={`mailto:${t.footer.emailValue}`} className="hover:text-[#C2592B] break-all">
-                  {t.footer.emailValue}
+                <a href={`mailto:${emailDisplay}`} className="hover:text-[#C2592B] break-all">
+                  {emailDisplay}
                 </a>
               </li>
               <li className="flex items-center gap-2.5">

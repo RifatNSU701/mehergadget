@@ -175,7 +175,7 @@ create table if not exists public.orders (
   delivery_address text not null,
   delivery_note text not null default '',
   payment_method text not null check (payment_method in ('cod', 'bkash', 'nagad', 'card_emi')),
-  payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'pending_verification', 'verified', 'rejected')),
+  payment_status text not null default 'unpaid' check (payment_status in ('unpaid', 'pending_verification', 'verified', 'paid', 'rejected')),
   mobile_wallet text not null default '',
   sender_number text not null default '',
   transaction_id text not null default '',
@@ -185,10 +185,17 @@ create table if not exists public.orders (
   total_amount integer not null default 0,
   due_amount integer not null default 0,
   order_status text not null default 'pending' check (order_status in ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
+  stock_restored boolean not null default false,
   admin_note text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Idempotent upgrades for existing deployments
+alter table public.orders add column if not exists stock_restored boolean not null default false;
+alter table public.orders drop constraint if exists orders_payment_status_check;
+alter table public.orders add constraint orders_payment_status_check
+  check (payment_status in ('unpaid', 'pending_verification', 'verified', 'paid', 'rejected'));
 
 create index if not exists idx_orders_number_phone on public.orders (order_number, customer_phone);
 create index if not exists idx_orders_status on public.orders (order_status);
