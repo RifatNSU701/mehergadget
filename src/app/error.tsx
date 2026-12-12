@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { AlertTriangle, Home, RotateCcw } from "lucide-react";
+import { Home, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default function GlobalErrorPage({
   error,
@@ -23,10 +24,10 @@ export default function GlobalErrorPage({
     <div className="mx-auto max-w-2xl px-4 py-14 sm:py-20">
       <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
         <div className="bg-[#1C1917] px-6 py-7 text-center text-white">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[#C2592B]/40 bg-[#292524] text-[#D97745]">
-            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          <div className="flex justify-center">
+            <BrandLogo variant="dark-bg" compact priority />
           </div>
-          <h1 className="mt-3 text-xl sm:text-2xl font-bold tracking-tight">
+          <h1 className="mt-4 text-xl sm:text-2xl font-bold tracking-tight">
             {isBn ? "দুঃখিত, একটি সমস্যা হয়েছে" : "Something went wrong"}
           </h1>
         </div>

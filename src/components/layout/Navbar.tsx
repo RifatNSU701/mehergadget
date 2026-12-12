@@ -25,7 +25,7 @@ import { CATEGORIES, toBengaliDigits } from "@/lib/i18n";
 import { useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
 import type { CategoryRecord, StoreSettings } from "@/types/store";
-import { BrandLogo } from "@/components/layout/BrandLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 import { LanguageToggle } from "@/components/layout/LanguageToggle";
 
 interface NavbarProps {
@@ -194,7 +194,7 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
         <div className="hidden lg:block bg-[#1C1917] text-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-7 px-6 py-2.5">
             <Link href="/" className="group shrink-0 focus:outline-none">
-              <BrandLogo variant="dark-bg" tagline={taglineDisplay} />
+              <BrandLogo variant="dark-bg" tagline={taglineDisplay} priority />
             </Link>
 
             {/* Wide Crisp White Search Bar */}
@@ -316,7 +316,7 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
           </button>
 
           <Link href="/" className="min-w-0">
-            <BrandLogo variant="dark-bg" compact />
+            <BrandLogo variant="dark-bg" compact priority />
           </Link>
 
           <div className="flex shrink-0 items-center gap-1.5">

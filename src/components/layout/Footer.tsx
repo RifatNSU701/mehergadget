@@ -5,7 +5,7 @@ import { Clock, Lock, Mail, MapPin, Phone, ShieldCheck, Truck, Wallet } from "lu
 import { useLanguage } from "@/context/LanguageContext";
 import { toBengaliDigits } from "@/lib/i18n";
 import type { StoreSettings } from "@/types/store";
-import { BrandLogo } from "@/components/layout/BrandLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 
 interface FooterProps {
   storeSettings?: StoreSettings;

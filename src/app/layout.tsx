@@ -48,6 +48,14 @@ export const metadata: Metadata = {
       "MeherGadget | Authentic Smartphones, Gadgets & Accessories in Bangladesh",
     description:
       "100% authentic smartphones, tablets, smartwatches, original audio gear, and verified pre-owned devices with nationwide Cash on Delivery in Bangladesh.",
+    images: [
+      {
+        url: "/logo.png",
+        width: 2048,
+        height: 2048,
+        alt: "MeherGadget Logo",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
@@ -55,6 +63,7 @@ export const metadata: Metadata = {
       "MeherGadget | Authentic Smartphones, Gadgets & Accessories in Bangladesh",
     description:
       "100% authentic smartphones, tablets, smartwatches, and accessories in Bangladesh.",
+    images: ["/logo.png"],
   },
 };
 

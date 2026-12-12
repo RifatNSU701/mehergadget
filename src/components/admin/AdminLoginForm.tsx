@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Lock, Mail, ShieldAlert } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { BrandLogo } from "@/components/layout/BrandLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function AdminLoginForm() {
   const router = useRouter();
@@ -73,7 +73,7 @@ export function AdminLoginForm() {
       <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
         {/* Matte Warm Espresso Header */}
         <div className="bg-[#1C1917] px-6 py-5 text-white">
-          <BrandLogo variant="dark-bg" compact />
+          <BrandLogo variant="dark-bg" compact priority />
           <h1 className="mt-4 text-lg font-bold tracking-tight">
             Admin Console Login
           </h1>

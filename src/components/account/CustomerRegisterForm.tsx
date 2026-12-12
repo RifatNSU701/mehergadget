@@ -12,7 +12,6 @@ import {
   Phone,
   RefreshCw,
   User,
-  UserPlus,
 } from "lucide-react";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -20,6 +19,7 @@ import { validateRealEmail } from "@/lib/emailValidation";
 import { toBengaliDigits } from "@/lib/i18n";
 import { isValidBdPhone, normalizeBdPhone } from "@/lib/phone";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function CustomerRegisterForm() {
   const router = useRouter();
@@ -184,9 +184,7 @@ export function CustomerRegisterForm() {
     <div className="mx-auto max-w-md px-4 py-10 sm:py-14">
       <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
         <div className="bg-[#1C1917] px-6 py-5 text-white">
-          <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#C2592B]/40 bg-[#292524] text-[#D97745]">
-            <UserPlus className="h-4.5 w-4.5" aria-hidden="true" />
-          </div>
+          <BrandLogo variant="dark-bg" compact priority />
           <h1 className="mt-3 text-lg font-bold tracking-tight">
             {t.account.registerTitle}
           </h1>

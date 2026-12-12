@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Compass, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ShoppingBag } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default function NotFoundPage() {
   const { lang } = useLanguage();
@@ -12,10 +13,10 @@ export default function NotFoundPage() {
     <div className="mx-auto max-w-2xl px-4 py-14 sm:py-20">
       <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
         <div className="bg-[#1C1917] px-6 py-7 text-center text-white">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[#C2592B]/40 bg-[#292524] text-[#D97745]">
-            <Compass className="h-6 w-6" aria-hidden="true" />
+          <div className="flex justify-center">
+            <BrandLogo variant="dark-bg" compact priority />
           </div>
-          <p className="mt-3 text-xs font-bold uppercase tracking-widest text-[#F4B89A]">
+          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-[#F4B89A]">
             {isBn ? "ত্রুটি ৪০৪" : "Error 404"}
           </p>
           <h1 className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight">

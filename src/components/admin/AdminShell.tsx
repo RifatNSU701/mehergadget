@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { BrandLogo } from "@/components/layout/BrandLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 import { AdminSignOutButton } from "@/components/admin/AdminSignOutButton";
 
 const ADMIN_NAV_ITEMS = [
@@ -127,7 +127,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 bg-[#1C1917] text-white border-r border-[#292524]">
         <div className="border-b border-[#292524] px-4 py-4">
           <Link href="/admin" className="inline-flex">
-            <BrandLogo variant="dark-bg" compact tagline="Admin Console" />
+            <BrandLogo variant="dark-bg" compact tagline="Admin Console" priority />
           </Link>
           <p className="mt-2 text-[10.5px] font-semibold uppercase tracking-wider text-stone-400">
             Operations & Catalog
@@ -166,7 +166,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </button>
 
         <Link href="/admin" className="min-w-0">
-          <BrandLogo variant="dark-bg" compact />
+          <BrandLogo variant="dark-bg" compact priority />
         </Link>
 
         <Link

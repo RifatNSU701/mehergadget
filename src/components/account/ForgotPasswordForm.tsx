@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, KeyRound, Loader2, Mail } from "lucide-react";
+import { CheckCircle2, Loader2, Mail } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { validateRealEmail } from "@/lib/emailValidation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function ForgotPasswordForm() {
   const { lang, t } = useLanguage();
@@ -43,9 +44,7 @@ export function ForgotPasswordForm() {
     <div className="mx-auto max-w-md px-4 py-10 sm:py-14">
       <div className="overflow-hidden rounded-lg border border-[#E5E0D8] bg-white">
         <div className="bg-[#1C1917] px-6 py-5 text-white">
-          <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#C2592B]/40 bg-[#292524] text-[#D97745]">
-            <KeyRound className="h-4.5 w-4.5" aria-hidden="true" />
-          </div>
+          <BrandLogo variant="dark-bg" compact priority />
           <h1 className="mt-3 text-lg font-bold tracking-tight">
             {t.account.forgotTitle}
           </h1>

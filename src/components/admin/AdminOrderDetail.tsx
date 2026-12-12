@@ -152,11 +152,21 @@ export function AdminOrderDetail({
       {/* Printable Invoice Header (Shown only when printing) */}
       <div className="hidden print:block border-b border-[#1C1917] pb-4 mb-4">
         <div className="flex justify-between items-start">
-          <div>
-            <h2 className="text-2xl font-bold text-[#1C1917]">MeherGadget</h2>
-            <p className="text-xs text-[#6B655E]">
-              House 14, Road 6, Dhanmondi, Dhaka 1205 • Hotline: 01700-000000
-            </p>
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.png"
+              alt="MeherGadget"
+              width={48}
+              height={48}
+              className="h-12 w-12 shrink-0 rounded-lg border border-[#C2592B]/30 object-cover"
+            />
+            <div>
+              <h2 className="text-2xl font-bold text-[#1C1917]">MeherGadget</h2>
+              <p className="text-xs text-[#6B655E]">
+                House 14, Road 6, Dhanmondi, Dhaka 1205 • Hotline: 01700-000000
+              </p>
+            </div>
           </div>
           <div className="text-right">
             <p className="text-sm font-bold font-mono">{order.order_number}</p>
