@@ -409,6 +409,17 @@ export function OrderSuccessView({ orderNumber }: OrderSuccessViewProps) {
                     className="font-semibold text-[#1C1917]"
                   />
                 </div>
+                {(order.discount_amount ?? 0) > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>
+                      {t.orderSuccess.couponDiscount}
+                      {order.coupon_code ? ` (${order.coupon_code})` : ""}
+                    </span>
+                    <span>
+                      -<BdtPrice amount={order.discount_amount ?? 0} />
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm font-bold text-[#1C1917]">
                   <span>{t.orderSuccess.grandTotal}</span>
                   <BdtPrice amount={order.grand_total} />

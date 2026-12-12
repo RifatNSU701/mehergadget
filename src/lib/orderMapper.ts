@@ -31,6 +31,8 @@ export interface DbOrderRow {
   transaction_id: string;
   subtotal: number;
   delivery_fee: number;
+  coupon_code?: string | null;
+  discount_amount?: number | null;
   advance_paid: number;
   total_amount: number;
   due_amount: number;
@@ -67,6 +69,8 @@ export function mapDbOrderToPublicOrder(row: DbOrderRow): Order {
     delivery_note: row.delivery_note || undefined,
     subtotal: row.subtotal,
     discount_total: 0,
+    coupon_code: row.coupon_code || undefined,
+    discount_amount: row.discount_amount ?? 0,
     grand_total: row.total_amount,
     advance_paid: row.advance_paid,
     due_on_delivery: row.due_amount,

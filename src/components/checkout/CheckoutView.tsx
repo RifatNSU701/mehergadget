@@ -97,6 +97,13 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [copiedWallet, setCopiedWallet] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountAmount: number;
+  } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [createAccount, setCreateAccount] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
@@ -125,7 +132,10 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
       ? settings.dhaka_delivery_fee
       : settings.nationwide_delivery_fee;
 
-  const grandTotal = subtotal + deliveryFee;
+  const couponDiscount = appliedCoupon
+    ? Math.min(subtotal, appliedCoupon.discountAmount)
+    : 0;
+  const grandTotal = Math.max(0, subtotal - couponDiscount) + deliveryFee;
 
   const parsedAdvance = Number(normalizeDigits(advanceInput));
   const liveAdvancePaid =
@@ -165,6 +175,62 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
     } catch {
       // Clipboard unsupported
     }
+  };
+
+  const handleApplyCoupon = async () => {
+    if (applyingCoupon) return;
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError(
+        lang === "bn"
+          ? "অনুগ্রহ করে একটি প্রোমো কোড লিখুন।"
+          : "Please enter a promo code."
+      );
+      return;
+    }
+
+    setApplyingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: trimmed, subtotal, lang }),
+      });
+      const data = (await res.json()) as {
+        valid?: boolean;
+        code?: string;
+        discountAmount?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.valid || !data.code) {
+        setAppliedCoupon(null);
+        setCouponError(
+          data.error ||
+            (lang === "bn" ? "অবৈধ প্রোমো কোড।" : "Invalid promo code.")
+        );
+        return;
+      }
+      setAppliedCoupon({
+        code: data.code,
+        discountAmount: data.discountAmount ?? 0,
+      });
+      setCouponInput(data.code);
+    } catch {
+      setCouponError(
+        lang === "bn"
+          ? "প্রোমো কোড যাচাই করা যায়নি।"
+          : "Could not verify promo code."
+      );
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
   };
 
   const validate = (): boolean => {
@@ -238,6 +304,7 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
         trxId: paymentMode === "manual_wallet" ? trxId : undefined,
         advanceAmount:
           paymentMode === "manual_wallet" ? liveAdvancePaid : undefined,
+        couponCode: appliedCoupon?.code,
         items: activeItems,
         lang,
       });
@@ -366,6 +433,58 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
         })}
       </ul>
 
+      {/* Promo / Coupon Code Input */}
+      <div className="border-t border-[#E5E0D8] pt-3 space-y-2">
+        <label
+          htmlFor="checkout-promo-code"
+          className="block text-xs font-semibold text-[#1C1917]"
+        >
+          {t.checkout.promoCodeLabel}
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="checkout-promo-code"
+            type="text"
+            value={couponInput}
+            disabled={Boolean(appliedCoupon)}
+            onChange={(e) => {
+              setCouponInput(e.target.value.toUpperCase());
+              if (couponError) setCouponError(null);
+            }}
+            placeholder={t.checkout.promoCodePlaceholder}
+            className="h-9 min-w-0 flex-1 rounded-md border border-[#E5E0D8] bg-[#FAF9F7] px-3 text-xs font-semibold uppercase text-[#1C1917] placeholder:normal-case placeholder:font-normal focus:border-[#C2592B] focus:bg-white focus:outline-none disabled:opacity-75"
+          />
+          {appliedCoupon ? (
+            <button
+              type="button"
+              onClick={handleRemoveCoupon}
+              className="h-9 shrink-0 rounded-md border border-[#E5E0D8] bg-white px-3 text-xs font-semibold text-red-600 hover:border-red-300 cursor-pointer"
+            >
+              {t.checkout.removeCouponBtn}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={applyingCoupon}
+              onClick={() => void handleApplyCoupon()}
+              className="h-9 shrink-0 rounded-md bg-[#1C1917] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#C2592B] disabled:opacity-60 cursor-pointer"
+            >
+              {applyingCoupon
+                ? t.checkout.applyingCouponBtn
+                : t.checkout.applyCouponBtn}
+            </button>
+          )}
+        </div>
+        {appliedCoupon && (
+          <p className="text-[11px] font-semibold text-emerald-700">
+            {t.checkout.couponAppliedMsg} ({appliedCoupon.code})
+          </p>
+        )}
+        {couponError && (
+          <p className="text-[11px] font-medium text-red-600">{couponError}</p>
+        )}
+      </div>
+
       <div className="space-y-2 border-t border-[#E5E0D8] pt-3 text-xs">
         <div className="flex items-center justify-between text-[#6B655E]">
           <span>{t.checkout.itemsSubtotal}</span>
@@ -377,6 +496,17 @@ export function CheckoutView({ storeSettings }: CheckoutViewProps) {
             <span>{t.checkout.totalSavings}</span>
             <span className="font-semibold">
               -<BdtPrice amount={totalSavings} />
+            </span>
+          </div>
+        )}
+
+        {couponDiscount > 0 && (
+          <div className="flex items-center justify-between text-emerald-700 font-semibold">
+            <span>
+              {t.checkout.couponDiscount} ({appliedCoupon?.code})
+            </span>
+            <span>
+              -<BdtPrice amount={couponDiscount} />
             </span>
           </div>
         )}

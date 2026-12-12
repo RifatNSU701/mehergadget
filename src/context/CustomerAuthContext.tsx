@@ -13,6 +13,7 @@ import type { User } from "@supabase/supabase-js";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useCartStore, type CartItem } from "@/store/cartStore";
+import { useWishlistStore, type WishlistItem } from "@/store/wishlistStore";
 
 export interface CustomerProfileData {
   id: string;
@@ -50,6 +51,23 @@ function mergeCartItems(localItems: CartItem[], remoteItems: CartItem[]): CartIt
       });
     } else {
       map.set(local.id, local);
+    }
+  }
+  return Array.from(map.values());
+}
+
+function mergeWishlistItems(
+  localItems: WishlistItem[],
+  remoteItems: WishlistItem[]
+): WishlistItem[] {
+  const map = new Map<string, WishlistItem>();
+  for (const remote of remoteItems) {
+    map.set(remote.slug || remote.productId, remote);
+  }
+  for (const local of localItems) {
+    const key = local.slug || local.productId;
+    if (!map.has(key)) {
+      map.set(key, local);
     }
   }
   return Array.from(map.values());
@@ -106,6 +124,37 @@ export function CustomerAuthProvider({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ items: merged }),
           });
+        }
+
+        // Also sync guest wishlist into customer_wishlists on sign-in
+        const wishRes = await fetch("/api/account/wishlist", {
+          cache: "no-store",
+        });
+        if (wishRes.ok) {
+          const wishData = (await wishRes.json()) as {
+            items?: WishlistItem[];
+          };
+          const remoteWish = wishData.items ?? [];
+          const localWish = useWishlistStore.getState().items;
+          const mergedWish = mergeWishlistItems(localWish, remoteWish);
+          useWishlistStore.getState().setItems(mergedWish);
+
+          const remoteKeys = new Set(
+            remoteWish.map((w) => w.slug || w.productId)
+          );
+          const localOnly = localWish.filter(
+            (w) => !remoteKeys.has(w.slug || w.productId)
+          );
+          if (localOnly.length > 0) {
+            await fetch("/api/account/wishlist", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                productIds: localOnly.map((w) => w.productId),
+                slugs: localOnly.map((w) => w.slug),
+              }),
+            });
+          }
         }
       } catch {
         // Ignore sync failure

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
+  Heart,
   Loader2,
   Lock,
   LogOut,
@@ -14,6 +15,7 @@ import {
   ShoppingBag,
   User,
 } from "lucide-react";
+import { WishlistView } from "@/components/wishlist/WishlistView";
 import {
   useCustomerAuth,
   type CustomerProfileData,
@@ -47,7 +49,7 @@ export function CustomerAccountView({
   const openCartDrawer = useUIStore((state) => state.openCartDrawer);
 
   const [activeTab, setActiveTab] = useState<
-    "orders" | "profile" | "cartSecurity"
+    "orders" | "wishlist" | "profile" | "cartSecurity"
   >("orders");
 
   // Profile form state
@@ -205,6 +207,7 @@ export function CustomerAccountView({
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:rounded-lg lg:border lg:border-[#E5E0D8] lg:bg-white lg:p-2.5">
             {[
               { id: "orders" as const, label: t.account.tabs.orders, icon: Package },
+              { id: "wishlist" as const, label: t.account.tabs.wishlist, icon: Heart },
               { id: "profile" as const, label: t.account.tabs.profile, icon: MapPin },
               {
                 id: "cartSecurity" as const,
@@ -360,6 +363,9 @@ export function CustomerAccountView({
               )}
             </div>
           )}
+
+          {/* 1b. My Wishlist */}
+          {activeTab === "wishlist" && <WishlistView embedded />}
 
           {/* 2. My Profile & Address */}
           {activeTab === "profile" && (

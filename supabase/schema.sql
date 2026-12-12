@@ -183,6 +183,8 @@ create table if not exists public.orders (
   transaction_id text not null default '',
   subtotal integer not null default 0,
   delivery_fee integer not null default 0,
+  coupon_code text,
+  discount_amount integer not null default 0,
   advance_paid integer not null default 0,
   total_amount integer not null default 0,
   due_amount integer not null default 0,
@@ -197,6 +199,8 @@ create table if not exists public.orders (
 alter table public.customers add column if not exists auth_user_id uuid unique references auth.users(id) on delete set null;
 alter table public.orders add column if not exists user_id uuid references auth.users(id) on delete set null;
 alter table public.orders add column if not exists stock_restored boolean not null default false;
+alter table public.orders add column if not exists coupon_code text;
+alter table public.orders add column if not exists discount_amount integer not null default 0;
 alter table public.orders drop constraint if exists orders_payment_status_check;
 alter table public.orders add constraint orders_payment_status_check
   check (payment_status in ('unpaid', 'pending_verification', 'verified', 'paid', 'rejected'));
@@ -212,6 +216,51 @@ create table if not exists public.customer_carts (
   items jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
+
+-- ============================================================================
+-- 5c. PROMO / COUPON CODES
+-- ============================================================================
+create table if not exists public.coupons (
+  id uuid primary key default gen_random_uuid(),
+  code text unique not null,
+  discount_type text not null check (discount_type in ('fixed', 'percent')),
+  discount_value integer not null check (discount_value > 0),
+  min_order_amount integer not null default 0,
+  max_discount_amount integer,
+  usage_limit integer,
+  used_count integer not null default 0,
+  expires_at timestamptz,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================================
+-- 5d. CUSTOMER WISHLISTS
+-- ============================================================================
+create table if not exists public.customer_wishlists (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  product_id uuid not null references public.products(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, product_id)
+);
+
+-- ============================================================================
+-- 5e. VERIFIED PRODUCT REVIEWS
+-- ============================================================================
+create table if not exists public.product_reviews (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.products(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
+  customer_name text not null,
+  rating integer not null check (rating between 1 and 5),
+  comment text not null,
+  is_verified_purchase boolean not null default false,
+  is_approved boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_product_reviews_product on public.product_reviews (product_id, is_approved, created_at desc);
+create index if not exists idx_product_reviews_user_product on public.product_reviews (user_id, product_id);
 
 create index if not exists idx_orders_number_phone on public.orders (order_number, customer_phone);
 create index if not exists idx_orders_status on public.orders (order_status);
@@ -273,6 +322,9 @@ alter table public.customers enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.customer_carts enable row level security;
+alter table public.coupons enable row level security;
+alter table public.customer_wishlists enable row level security;
+alter table public.product_reviews enable row level security;
 alter table public.admin_users enable row level security;
 
 -- Public catalog read policies
@@ -424,6 +476,37 @@ drop policy if exists "Admin all customer_carts" on public.customer_carts;
 create policy "Admin all customer_carts" on public.customer_carts
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+-- Coupons: admin-only (validation goes through server API)
+drop policy if exists "Admin all coupons" on public.coupons;
+create policy "Admin all coupons" on public.coupons
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Customer wishlists: user owns their rows; admin full access
+drop policy if exists "Customer read own wishlist" on public.customer_wishlists;
+create policy "Customer read own wishlist" on public.customer_wishlists
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "Customer insert own wishlist" on public.customer_wishlists;
+create policy "Customer insert own wishlist" on public.customer_wishlists
+  for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "Customer delete own wishlist" on public.customer_wishlists;
+create policy "Customer delete own wishlist" on public.customer_wishlists
+  for delete to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "Admin all customer_wishlists" on public.customer_wishlists;
+create policy "Admin all customer_wishlists" on public.customer_wishlists
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Product reviews: public sees approved only; admin full access
+drop policy if exists "Public read approved product_reviews" on public.product_reviews;
+create policy "Public read approved product_reviews" on public.product_reviews
+  for select using (is_approved = true);
+
+drop policy if exists "Admin all product_reviews" on public.product_reviews;
+create policy "Admin all product_reviews" on public.product_reviews
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
 -- ============================================================================
 -- 8. STORAGE BUCKET: product-images
 -- ============================================================================
@@ -458,7 +541,7 @@ grant usage on schema public to anon, authenticated, service_role;
 grant all privileges on all tables in schema public to service_role;
 grant all privileges on all sequences in schema public to service_role;
 
--- Public storefront catalog read access
+-- Public storefront catalog & approved review read access
 grant select on
   public.store_settings,
   public.hero_banners,
@@ -467,7 +550,8 @@ grant select on
   public.products,
   public.product_images,
   public.product_variants,
-  public.product_specs
+  public.product_specs,
+  public.product_reviews
 to anon, authenticated;
 
 -- Authenticated user self-service & admin grants (restricted by RLS)
@@ -476,3 +560,5 @@ grant select on public.customers to authenticated;
 revoke update on public.customers from authenticated;
 grant update (full_name, phone, email, default_address, updated_at) on public.customers to authenticated;
 grant select, insert, update, delete on public.customer_carts to authenticated;
+grant select, insert, delete on public.customer_wishlists to authenticated;
+grant select, insert, update, delete on public.coupons, public.product_reviews to authenticated;

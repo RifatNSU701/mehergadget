@@ -185,6 +185,7 @@ export interface CreateOrderPayload {
   senderPhone?: string;
   trxId?: string;
   advanceAmount?: number;
+  couponCode?: string;
   items: CartItem[];
   lang?: "en" | "bn";
 }

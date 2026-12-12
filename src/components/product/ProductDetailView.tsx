@@ -10,15 +10,18 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Heart,
   MessageCircle,
   Minus,
   Plus,
   ShieldCheck,
   ShoppingBag,
+  Star,
   Truck,
   X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useWishlist } from "@/hooks/useWishlist";
 import {
   getBrandBySlug,
   getCategoryBySlug,
@@ -32,11 +35,13 @@ import type {
   BrandRecord,
   CategoryRecord,
   Product,
+  ProductReviewRecord,
   ProductSpec,
   ProductVariant,
 } from "@/types/store";
 import { BdtPrice } from "@/components/ui/BdtPrice";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
 
 interface ProductDetailViewProps {
   product: Product;
@@ -55,6 +60,12 @@ export function ProductDetailView({
   const { lang, t } = useLanguage();
   const addItem = useCartStore((state) => state.addItem);
   const openCartDrawer = useUIStore((state) => state.openCartDrawer);
+  const { isWishlisted, toggleWishlistProduct } = useWishlist();
+  const savedInWishlist = isWishlisted(product.id, product.slug);
+
+  const [reviews, setReviews] = useState<ProductReviewRecord[]>([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [reviewCount, setReviewCount] = useState(0);
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
@@ -76,6 +87,44 @@ export function ProductDetailView({
     const timer = window.setTimeout(() => setToastMessage(null), 3000);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(`/api/products/${product.id}/reviews`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            reviews?: ProductReviewRecord[];
+            averageRating?: number;
+            totalCount?: number;
+          } | null
+        ) => {
+          if (!cancelled && data) {
+            setReviews(data.reviews ?? []);
+            setAverageRating(data.averageRating ?? 0);
+            setReviewCount(data.totalCount ?? 0);
+          }
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
+
+  const handleReviewAdded = (newReview: ProductReviewRecord) => {
+    setReviews((prev) => {
+      const next = [newReview, ...prev];
+      const nextCount = next.length;
+      const sum = next.reduce((acc, r) => acc + r.rating, 0);
+      setReviewCount(nextCount);
+      setAverageRating(
+        nextCount > 0 ? Number((sum / nextCount).toFixed(1)) : 0
+      );
+      return next;
+    });
+  };
 
   const selectedVariant: ProductVariant | undefined = useMemo(
     () =>
@@ -435,11 +484,42 @@ export function ProductDetailView({
                 </span>
               </div>
 
-              {selectedVariant && (
-                <span className="text-[11px] font-mono text-[#6B655E]">
-                  {t.pdp.skuLabel}: {selectedVariant.sku}
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {selectedVariant && (
+                  <span className="text-[11px] font-mono text-[#6B655E]">
+                    {t.pdp.skuLabel}: {selectedVariant.sku}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const added = toggleWishlistProduct(product);
+                    setToastMessage(
+                      `${displayName} — ${added ? t.wishlist.addedNotice : t.wishlist.removedNotice}`
+                    );
+                  }}
+                  aria-label={
+                    savedInWishlist
+                      ? t.wishlist.removeFromWishlist
+                      : t.wishlist.addToWishlist
+                  }
+                  title={
+                    savedInWishlist
+                      ? t.wishlist.removeFromWishlist
+                      : t.wishlist.addToWishlist
+                  }
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                    savedInWishlist
+                      ? "border-[#C2592B]/40 bg-[#F7EBE4] text-[#C2592B]"
+                      : "border-[#E5E0D8] bg-[#FAF9F7] text-[#6B655E] hover:border-[#C2592B] hover:text-[#C2592B]"
+                  }`}
+                >
+                  <Heart
+                    className={`h-4 w-4 ${savedInWishlist ? "fill-[#C2592B]" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
             </div>
 
             {/* Title & Subtitle */}
@@ -450,6 +530,29 @@ export function ProductDetailView({
               <p className="mt-1 text-xs sm:text-sm text-[#6B655E]">
                 {displayShortDesc}
               </p>
+              {reviewCount > 0 && (
+                <a
+                  href="#customer-reviews"
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1917] hover:text-[#C2592B]"
+                >
+                  <Star
+                    className="h-3.5 w-3.5 fill-[#C2592B] text-[#C2592B]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {lang === "bn"
+                      ? toBengaliDigits(averageRating.toFixed(1))
+                      : averageRating.toFixed(1)}
+                  </span>
+                  <span className="text-[#6B655E]">
+                    ({lang === "bn" ? toBengaliDigits(reviewCount) : reviewCount}{" "}
+                    {reviewCount === 1
+                      ? t.reviews.reviewSingular
+                      : t.reviews.reviewsCount}
+                    )
+                  </span>
+                </a>
+              )}
             </div>
 
             {/* Price & Warranty Bar */}
@@ -874,6 +977,16 @@ export function ProductDetailView({
           })}
         </div>
       </section>
+
+      {/* Verified Customer Reviews */}
+      <ProductReviewsSection
+        productId={product.id}
+        productSlug={product.slug}
+        reviews={reviews}
+        averageRating={averageRating}
+        totalCount={reviewCount}
+        onReviewAdded={handleReviewAdded}
+      />
 
       {/* Related Products */}
       {relatedProducts.length > 0 && (

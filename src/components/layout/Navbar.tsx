@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronRight,
+  Heart,
   MapPin,
   Menu,
   MessageCircle,
@@ -19,6 +20,7 @@ import {
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useWishlist } from "@/hooks/useWishlist";
 import { CATEGORIES, toBengaliDigits } from "@/lib/i18n";
 import { useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
@@ -37,10 +39,14 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
   const { user, profile } = useCustomerAuth();
   const hydrated = useHydrated();
   const items = useCartStore((state) => state.items);
+  const { items: wishlistItems } = useWishlist();
   const totalItems = hydrated
     ? items.reduce((sum, item) => sum + item.quantity, 0)
     : 0;
   const formattedCount = lang === "bn" ? toBengaliDigits(totalItems) : String(totalItems);
+  const wishlistCount = wishlistItems.length;
+  const formattedWishlistCount =
+    lang === "bn" ? toBengaliDigits(wishlistCount) : String(wishlistCount);
 
   const accountFirstName =
     profile?.full_name?.trim().split(/\s+/)[0] ||
@@ -237,6 +243,20 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
                 <span className="truncate">
                   {user ? accountFirstName : t.header.signIn}
                 </span>
+              </Link>
+
+              <Link
+                href="/wishlist"
+                aria-label={`${t.wishlist.title} (${formattedWishlistCount})`}
+                title={t.wishlist.title}
+                className="relative inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#3E3834] bg-[#292524] px-2.5 text-xs font-semibold text-stone-100 transition-colors hover:border-[#C2592B] hover:text-white"
+              >
+                <Heart className="h-4 w-4 text-[#D97745]" aria-hidden="true" />
+                {wishlistCount > 0 && (
+                  <span className="inline-flex min-w-4.5 items-center justify-center rounded bg-[#C2592B] px-1 py-0.5 text-[10px] font-bold leading-none text-white tabular-nums">
+                    {formattedWishlistCount}
+                  </span>
+                )}
               </Link>
 
               <button
@@ -440,6 +460,21 @@ export function Navbar({ storeSettings, categories }: NavbarProps) {
                 <span className="truncate">
                   {user ? `${t.header.myAccount} (${accountFirstName})` : t.header.signIn}
                 </span>
+              </Link>
+              <Link
+                href="/wishlist"
+                onClick={closeMobileMenu}
+                className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-[#1C1917] hover:bg-[#FAF9F7]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Heart className="h-4 w-4 text-[#C2592B]" aria-hidden="true" />
+                  <span>{t.wishlist.title}</span>
+                </span>
+                {wishlistCount > 0 && (
+                  <span className="rounded bg-[#F7EBE4] px-1.5 py-0.5 text-[11px] font-bold text-[#9E441E] tabular-nums">
+                    {formattedWishlistCount}
+                  </span>
+                )}
               </Link>
               <Link
                 href="/track-order"

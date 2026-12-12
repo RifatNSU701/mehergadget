@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { validateCouponOnServer } from "@/lib/couponValidator";
 import { sendNewOrderAlert } from "@/lib/notifications";
 import { DEFAULT_STORE_SETTINGS } from "@/config/storeSettings";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -31,6 +32,7 @@ interface IncomingOrderBody {
   senderPhone?: string;
   trxId?: string;
   advanceAmount?: number;
+  couponCode?: string;
   items?: IncomingOrderItem[];
   lang?: "en" | "bn";
 }
@@ -270,7 +272,34 @@ export async function POST(request: Request) {
     (sum, i) => sum + Math.max(0, i.regularPrice - i.unitPrice) * i.quantity,
     0
   );
-  const totalAmount = subtotal + deliveryFee;
+
+  // Server-side promo coupon validation (never trust client-calculated discounts)
+  let appliedCouponCode: string | null = null;
+  let couponDiscountAmount = 0;
+  let couponIdToIncrement: { id: string; used_count: number } | null = null;
+
+  if (body.couponCode && body.couponCode.trim().length > 0) {
+    const couponCheck = await validateCouponOnServer(
+      admin,
+      body.couponCode,
+      subtotal,
+      lang
+    );
+    if (!couponCheck.ok) {
+      return NextResponse.json(
+        { error: couponCheck.error },
+        { status: couponCheck.status }
+      );
+    }
+    appliedCouponCode = couponCheck.coupon.code;
+    couponDiscountAmount = couponCheck.discountAmount;
+    couponIdToIncrement = {
+      id: couponCheck.coupon.id,
+      used_count: couponCheck.coupon.used_count,
+    };
+  }
+
+  const totalAmount = Math.max(0, subtotal - couponDiscountAmount) + deliveryFee;
 
   const rawAdvance = Number(normalizeDigits(String(body.advanceAmount ?? deliveryFee)));
   const advancePaid = isManualWallet
@@ -352,6 +381,8 @@ export async function POST(request: Request) {
     transaction_id: isManualWallet ? trxId : "",
     subtotal,
     delivery_fee: deliveryFee,
+    coupon_code: appliedCouponCode,
+    discount_amount: couponDiscountAmount,
     advance_paid: advancePaid,
     total_amount: totalAmount,
     due_amount: dueAmount,
@@ -409,7 +440,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // 7. Decrement variant stock safely
+  // 7. Decrement variant stock safely & increment coupon usage
   for (const item of normalizedItems) {
     if (item.dbVariant) {
       const nextStock = Math.max(0, item.dbVariant.stock_qty - item.quantity);
@@ -418,6 +449,13 @@ export async function POST(request: Request) {
         .update({ stock_qty: nextStock })
         .eq("id", item.dbVariant.id);
     }
+  }
+
+  if (couponIdToIncrement) {
+    await admin
+      .from("coupons")
+      .update({ used_count: couponIdToIncrement.used_count + 1 })
+      .eq("id", couponIdToIncrement.id);
   }
 
   const mappedItems: OrderItem[] = (insertedItems ?? []).map((row) => ({
@@ -447,6 +485,8 @@ export async function POST(request: Request) {
     delivery_note: insertedOrder.delivery_note || undefined,
     subtotal: insertedOrder.subtotal,
     discount_total: discountTotal,
+    coupon_code: insertedOrder.coupon_code || undefined,
+    discount_amount: insertedOrder.discount_amount ?? 0,
     grand_total: insertedOrder.total_amount,
     advance_paid: insertedOrder.advance_paid,
     due_on_delivery: insertedOrder.due_amount,

@@ -4,8 +4,9 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ShieldCheck, ShoppingBag } from "lucide-react";
+import { Check, Heart, ShieldCheck, ShoppingBag } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useWishlist } from "@/hooks/useWishlist";
 import {
   getProductSavings,
   getProductTotalStock,
@@ -26,7 +27,10 @@ export function ProductCard({ product, onOrderNotify }: ProductCardProps) {
   const { lang, t } = useLanguage();
   const addItem = useCartStore((state) => state.addItem);
   const openCartDrawer = useUIStore((state) => state.openCartDrawer);
+  const { isWishlisted, toggleWishlistProduct } = useWishlist();
   const [justAdded, setJustAdded] = useState(false);
+
+  const savedInWishlist = isWishlisted(product.id, product.slug);
 
   const primaryImage =
     product.images.find((img) => img.is_primary) ?? product.images[0];
@@ -119,6 +123,41 @@ export function ProductCard({ product, onOrderNotify }: ProductCardProps) {
             className="h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
           />
         )}
+
+        {/* Bottom-right Wishlist Heart Toggle */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const added = toggleWishlistProduct(product);
+            if (onOrderNotify) {
+              onOrderNotify(
+                `${displayName} — ${added ? t.wishlist.addedNotice : t.wishlist.removedNotice}`
+              );
+            }
+          }}
+          aria-label={
+            savedInWishlist
+              ? t.wishlist.removeFromWishlist
+              : t.wishlist.addToWishlist
+          }
+          title={
+            savedInWishlist
+              ? t.wishlist.removeFromWishlist
+              : t.wishlist.addToWishlist
+          }
+          className={`absolute bottom-2 right-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+            savedInWishlist
+              ? "border-[#C2592B]/40 bg-[#F7EBE4] text-[#C2592B]"
+              : "border-[#E5E0D8] bg-white/95 text-[#6B655E] hover:border-[#C2592B] hover:text-[#C2592B]"
+          }`}
+        >
+          <Heart
+            className={`h-3.5 w-3.5 ${savedInWishlist ? "fill-[#C2592B]" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
       </Link>
 
       {/* Metadata & Title */}

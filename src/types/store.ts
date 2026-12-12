@@ -144,6 +144,8 @@ export interface Order {
   delivery_note?: string;
   subtotal: number;
   discount_total: number;
+  coupon_code?: string;
+  discount_amount?: number;
   grand_total: number;
   advance_paid: number;
   due_on_delivery: number;
@@ -213,4 +215,34 @@ export interface ProductFilterParams {
   warranty?: WarrantyType;
   inStockOnly?: boolean;
   sort?: SortOption;
+}
+
+export type CouponDiscountType = "fixed" | "percent";
+
+export interface CouponRecord {
+  id: string;
+  code: string;
+  discount_type: CouponDiscountType;
+  discount_value: number;
+  min_order_amount: number;
+  max_discount_amount: number | null;
+  usage_limit: number | null;
+  used_count: number;
+  expires_at: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ProductReviewRecord {
+  id: string;
+  product_id: string;
+  user_id?: string | null;
+  customer_name: string;
+  rating: number;
+  comment: string;
+  is_verified_purchase: boolean;
+  is_approved: boolean;
+  created_at: string;
+  product_name_en?: string;
+  product_slug?: string;
 }

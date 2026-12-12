@@ -31,6 +31,8 @@ export interface AdminOrderDetailRecord {
   transaction_id: string;
   subtotal: number;
   delivery_fee: number;
+  coupon_code?: string | null;
+  discount_amount?: number;
   advance_paid: number;
   total_amount: number;
   due_amount: number;
@@ -275,6 +277,17 @@ export function AdminOrderDetail({
                   {formatBDT(order.delivery_fee, "en")}
                 </span>
               </div>
+              {(order.discount_amount ?? 0) > 0 && (
+                <div className="flex justify-between font-semibold text-emerald-700">
+                  <span>
+                    Promo Discount
+                    {order.coupon_code ? ` (${order.coupon_code})` : ""}
+                  </span>
+                  <span className="tabular-nums">
+                    -{formatBDT(order.discount_amount ?? 0, "en")}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-[#E5E0D8] pt-1.5 text-sm font-bold text-[#1C1917]">
                 <span>Grand Total</span>
                 <span className="tabular-nums">
